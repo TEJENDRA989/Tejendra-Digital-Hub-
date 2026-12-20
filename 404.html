@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Page not found | Tejendra Digital Hub</title>
+</head>
+<body>
+  <p>Redirecting...</p>
+  <script>
+    const oldGallery = "3D Virtual Photo Gallery (with balloons, lights & offer price).html";
+    const path = decodeURIComponent(location.pathname);
+    if (path.includes(oldGallery)) {
+      location.replace(path.replace(oldGallery, "3d-room-photo-gallery.html"));
+    } else {
+      location.replace(location.pathname.replace(/\/[^/]*$/, "/"));
+    }
+  </script>
+</body>
+</html>
