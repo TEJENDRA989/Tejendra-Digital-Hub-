@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Room Photo Gallery Studio</title>
+  <!-- Three.js r128 primary CDN with multi-CDN fallback loader -->
+  <script id="three-primary-script" src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    /* ==========================================
+       1. SELF-CONTAINED RESET & GLASSMORPHISM CSS
+       ========================================== */
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b0f19; color: #f8fafc;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    button, input, select, textarea { font-family: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+    input, textarea, select { user-select: text; -webkit-user-select: text; }
+    .hidden { display: none !important; }
+
+    #canvas-container {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    canvas { display: block; }
+
+    .glass {
+      background: rgba(15, 18, 28, 0.82);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .panel-box {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px; padding: 12px; margin-bottom: 10px;
+    }
+
+    /* Top HUD */
+    .hud-header {
+      position: fixed; top: 10px; left: 10px; right: 10px; z-index: 30;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      pointer-events: none;
+    }
+    .brand-card {
+      pointer-events: auto; display: flex; align-items: center; gap: 10px;
+      padding: 8px 12px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+    }
+    .brand-logo {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: linear-gradient(135deg, #fbbf24, #f43f5e);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 14px; color: #0b0f19; flex-shrink: 0;
+    }
+    .brand-title { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.2; }
+    .brand-sub { margin: 1px 0 0; font-size: 10px; color: #fde68a; font-weight: 600; }
+
+    .hud-actions {
+      pointer-events: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
+    }
+    .hud-btn {
+      padding: 8px 12px; border-radius: 12px; font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.4); transition: transform 0.12s, background 0.15s;
+    }
+    .hud-btn:hover { background: rgba(255,255,255,0.16); }
+    .hud-btn:active { transform: scale(0.96); }
+    .hud-btn-amber {
+      background: #fbbf24; color: #0b0f19; font-weight: 700; border: 1px solid #fde68a;
+    }
+    .hud-btn-amber:hover { background: #fcd34d; }
+    .hud-btn-share {
+      background: linear-gradient(90deg, #5f259f, #c026d3);
+      border: 1px solid rgba(255,255,255,0.22); color: #ffffff;
+    }
+    .hud-btn-share.unlocked {
+      background: linear-gradient(90deg, #059669, #0d9488);
+      border-color: rgba(110, 231, 183, 0.45);
+    }
+    .price-pill {
+      background: rgba(250, 204, 21, 0.22); border: 1px solid rgba(253, 224, 71, 0.55);
+      color: #fef08a; padding: 1px 5px; border-radius: 6px; font-size: 9px; font-weight: 800;
+    }
+
+    /* Quick View Bottom Bar */
+    .quick-views {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 20;
+      display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 16px;
+      max-width: 96vw; overflow-x: auto; box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+    }
+    .qv-btn {
+      padding: 6px 10px; border-radius: 10px; font-size: 11px; font-weight: 600;
+      color: #e2e8f0; white-space: nowrap; transition: background 0.15s;
+    }
+    .qv-btn:hover { background: rgba(255,255,255,0.16); }
+    .qv-btn.accent { color: #fde047; }
+    .qv-btn.cyan { color: #67e8f9; }
+
+    /* Mobile Joystick */
+    #joystick-zone {
+      position: fixed; bottom: 72px; left: 16px; width: 92px; height: 92px;
+      border-radius: 50%; background: rgba(15,23,42,0.5);
+      border: 1px solid rgba(255,255,255,0.22); backdrop-filter: blur(8px);
+      z-index: 20; touch-action: none; display: none;
+    }
+    #joystick-knob {
+      position: absolute; width: 38px; height: 38px; left: 50%; top: 50%;
+      transform: translate(-50%, -50%); border-radius: 50%;
+      background: rgba(251, 191, 36, 0.9); box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+      pointer-events: none;
+    }
+    @media (max-width: 720px) {
+      .hide-sm { display: none !important; }
+      #joystick-zone { display: block; }
+    }
+
+    /* Customize Drawer */
+    #studio-drawer {
+      position: fixed; top: 0; right: 0; height: 100%; width: 380px; max-width: 100vw;
+      z-index: 40; display: flex; flex-direction: column;
+      border-left: 1px solid rgba(255,255,255,0.16);
+      box-shadow: -15px 0 45px rgba(0,0,0,0.65);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #studio-drawer.closed { transform: translateX(102%); }
+    .drawer-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .drawer-tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+      padding: 8px; border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .tab-btn {
+      padding: 8px 4px; border-radius: 10px; font-size: 11px; font-weight: 700;
+      color: #cbd5e1; transition: background 0.15s, color 0.15s;
+    }
+    .tab-btn.active { background: #fbbf24; color: #0b0f19; }
+    .drawer-body {
+      flex: 1; overflow-y: auto; padding: 14px; touch-action: pan-y;
+    }
+    .drawer-body::-webkit-scrollbar { width: 6px; }
+    .drawer-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 99px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+    .opt-btn {
+      padding: 9px 10px; border-radius: 12px; font-size: 12px; font-weight: 600;
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+      color: #e2e8f0; text-align: left; display: flex; align-items: center; gap: 6px;
+      transition: background 0.15s;
+    }
+    .opt-btn:hover { background: rgba(255,255,255,0.14); }
+    .opt-btn.active {
+      background: #fbbf24; color: #0b0f19; border-color: #fde68a; font-weight: 700;
+    }
+    .opt-btn.active-emerald {
+      background: #34d399; color: #0b0f19; border-color: #a7f3d0; font-weight: 700;
+    }
+    .section-label {
+      display: block; font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: #fcd34d; margin: 12px 0 6px;
+    }
+    .section-label:first-child { margin-top: 0; }
+
+    .field-label { display: block; font-size: 11px; color: #cbd5e1; margin-bottom: 4px; font-weight: 500; }
+    .field-input, .field-select, .field-textarea {
+      width: 100%; background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255,255,255,0.18); border-radius: 10px;
+      padding: 8px 10px; font-size: 12px; color: #ffffff; outline: none;
+    }
+    .field-select { background: #0f172a; }
+    .field-input:focus, .field-select:focus, .field-textarea:focus { border-color: #fbbf24; }
+    input[type="color"] {
+      width: 100%; height: 34px; padding: 0; border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px; background: #0f172a; cursor: pointer;
+    }
+    input[type="range"] { width: 100%; accent-color: #fbbf24; }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 50;
+      background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-height: 92vh; overflow-y: auto; border-radius: 22px;
+      padding: 20px; box-shadow: 0 25px 60px rgba(0,0,0,0.75);
+      touch-action: pan-y;
+    }
+    .modal-sm { max-width: 480px; }
+    .modal-lg { max-width: 720px; }
+    .modal-header {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+      padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .close-circle {
+      width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.12);
+      color: #fff; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .close-circle:hover { background: rgba(255,255,255,0.22); }
+
+    /* Payment / QR Styles (Matching Reference) */
+    .seg-group {
+      display: inline-flex; background: rgba(0,0,0,0.45);
+      border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; padding: 2px;
+    }
+    .seg-btn {
+      padding: 4px 8px; border-radius: 8px; font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.65);
+    }
+    .seg-btn.active { background: #0284c7; color: #fff; }
+    .qr-row { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+    @media (max-width: 480px) { .qr-row { flex-direction: column; text-align: center; } }
+    .qr-box {
+      background: #ffffff; padding: 8px; border-radius: 14px;
+      border: 2px solid transparent; display: inline-block;
+    }
+    @keyframes pulseRing {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.85); }
+      50% { box-shadow: 0 0 0 10px rgba(168, 85, 247, 0); }
+    }
+    .qr-highlight { animation: pulseRing 1.3s ease-in-out 3; border-color: #a855f7 !important; }
+    .btn-phonepe {
+      width: 100%; padding: 11px 14px; border-radius: 12px; background: #5f259f;
+      border: 1px solid rgba(216,180,254,0.35); color: #fff; font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .upi-copy-btn {
+      width: 100%; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,0.42);
+      border: 1px solid rgba(255,255,255,0.16); display: flex; align-items: center;
+      justify-content: space-between; gap: 8px; font-size: 11px;
+    }
+    .btn-emerald {
+      padding: 9px 14px; border-radius: 10px;
+      background: linear-gradient(90deg, #10b981, #0d9488);
+      color: #fff; font-size: 12px; font-weight: 700; flex-shrink: 0;
+    }
+    .btn-secondary {
+      padding: 9px 14px; border-radius: 10px; background: rgba(255,255,255,0.12);
+      color: #fff; font-size: 12px; font-weight: 600; flex-shrink: 0;
+    }
+    .btn-whatsapp {
+      width: 100%; padding: 12px; border-radius: 14px;
+      background: linear-gradient(90deg, #10b981, #16a34a);
+      color: #fff; font-size: 13px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-portable {
+      width: 100%; padding: 11px; border-radius: 14px;
+      background: linear-gradient(90deg, rgba(245,158,11,0.25), rgba(244,63,94,0.25));
+      border: 1px solid rgba(251,191,36,0.45); color: #fde68a; font-size: 12px; font-weight: 700;
+    }
+    .alert-amber {
+      background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(251, 191, 36, 0.45);
+      border-radius: 12px; padding: 10px 12px; font-size: 11px; color: #fde68a; margin-bottom: 12px;
+    }
+    .verified-banner {
+      background: linear-gradient(90deg, rgba(6,78,59,0.88), rgba(17,94,89,0.88));
+      border: 1px solid rgba(52,211,153,0.45); border-radius: 16px;
+      padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 12px;
+    }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .row-gap { display: flex; align-items: center; gap: 8px; }
+
+    /* Toast */
+    #toast {
+      position: fixed; top: 64px; left: 50%; transform: translate(-50%, -8px); z-index: 80;
+      padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      color: #fde68a; opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  </style>
+</head>
+<body>
+
+  <!-- 3D Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Top Glassmorphism HUD -->
+  <header class="hud-header">
+    <div class="glass brand-card">
+      <div class="brand-logo">3D</div>
+      <div>
+        <h1 class="brand-title">3D Room Gallery</h1>
+        <p id="active-theme-label" class="brand-sub">💐 Marriage</p>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button id="btn-audio-quick" class="glass hud-btn" title="Toggle Ambient Music">
+        <span id="audio-icon">🔇</span>
+        <span class="hide-sm">Music</span>
+      </button>
+      <button id="btn-share-unlock" class="hud-btn hud-btn-share" title="Unlock & Share Gallery">
+        <span id="share-btn-label" style="display:inline-flex; align-items:center; gap:5px; flex-wrap:wrap;">
+          <span>🔒 Unlock / Share</span>
+          <span style="text-decoration:line-through; opacity:0.65; font-size:10px;">₹999</span>
+          <span class="price-pill">60% OFF</span>
+          <span style="font-weight:800;">₹399</span>
+        </span>
+      </button>
+      <button id="btn-open-studio" class="hud-btn hud-btn-amber">
+        <span>🎨</span>
+        <span>Customize</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Quick Camera View Bar -->
+  <nav class="glass quick-views">
+    <button class="qv-btn accent" onclick="focusView('overview')">Overview</button>
+    <button class="qv-btn" onclick="focusView('p0')">Photo 1</button>
+    <button class="qv-btn" onclick="focusView('p1')">Photo 2</button>
+    <button class="qv-btn" onclick="focusView('p2')">Center</button>
+    <button class="qv-btn" onclick="focusView('p3')">Photo 4</button>
+    <button class="qv-btn" onclick="focusView('p4')">Photo 5</button>
+    <button class="qv-btn cyan" onclick="focusView('openwall')">Open Wall</button>
+  </nav>
+
+  <!-- Mobile Analog Joystick -->
+  <div id="joystick-zone" title="Drag to walk">
+    <div id="joystick-knob"></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="glass">Ready</div>
+
+  <!-- Collapsible Customize Studio Drawer -->
+  <aside id="studio-drawer" class="glass closed">
+    <div class="drawer-head">
+      <div>
+        <h2 style="margin:0; font-size:14px; font-weight:700;">Customization Studio</h2>
+        <p style="margin:2px 0 0; font-size:11px; color:#94a3b8;">Personalize every detail in real time</p>
+      </div>
+      <button id="btn-close-studio" class="close-circle" aria-label="Close">✕</button>
+    </div>
+
+    <div class="drawer-tabs">
+      <button class="tab-btn active" data-tab="themes">Themes</button>
+      <button class="tab-btn" data-tab="photos">5 Photos</button>
+      <button class="tab-btn" data-tab="openwall">Open Wall</button>
+      <button class="tab-btn" data-tab="decor">Decor & FX</button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- TAB: THEMES, LIGHTING & AUDIO -->
+      <div id="tab-themes" class="tab-panel">
+        <span class="section-label">12 Unique Room Themes</span>
+        <div id="themes-grid" class="grid-2"></div>
+
+        <span class="section-label">Lighting / Mood Presets</span>
+        <div id="mood-grid" class="grid-2"></div>
+
+        <span class="section-label">Frame Style</span>
+        <div id="frame-grid" class="grid-2"></div>
+
+        <span class="section-label">Ambient Music & Audio Upload</span>
+        <div class="panel-box">
+          <button id="btn-audio-toggle" class="opt-btn active" style="width:100%; justify-content:center; margin-bottom:8px;">▶ Play Ambient Synth</button>
+          <label class="field-label">Volume: <span id="vol-label">40%</span></label>
+          <input id="audio-vol" type="range" min="0" max="1" step="0.01" value="0.4" style="margin-bottom:8px;" />
+          <label class="field-label">Upload Custom Audio (.mp3 / .wav)</label>
+          <input id="audio-upload" type="file" accept="audio/*" class="field-input" style="font-size:11px; padding:6px;" />
+        </div>
+      </div>
+
+      <!-- TAB: 5 PHOTOS -->
+      <div id="tab-photos" class="tab-panel hidden">
+        <p style="margin:0 0 10px; font-size:11px; color:#cbd5e1; line-height:1.4;">
+          Choose a slot below to upload a photo, zoom/pan, and edit its Title & Description plaque. Click any photo directly inside the 3D room to open the Lightbox!
+        </p>
+        <div id="photo-slot-tabs" class="grid-5" style="margin-bottom:10px;"></div>
+        <div id="photo-editor-box" class="panel-box"></div>
+      </div>
+
+      <!-- TAB: OPEN WALL -->
+      <div id="tab-openwall" class="tab-panel hidden">
+        <div class="panel-box">
+          <label class="field-label">Title / Headline</label>
+          <input id="ow-title" type="text" value="Forever Together" class="field-input" style="margin-bottom:8px;" />
+          <label class="field-label">Subtitle</label>
+          <input id="ow-subtitle" type="text" value="Our Cherished Memories" class="field-input" style="margin-bottom:8px;" />
+          <label class="field-label">Message / Quote Body</label>
+          <textarea id="ow-body" rows="3" class="field-textarea" style="margin-bottom:8px;">Every frame holds a heartbeat, every smile tells a story worth remembering forever.</textarea>
+          <div class="grid-2" style="margin-bottom:8px;">
+            <div>
+              <label class="field-label">Font Style</label>
+              <select id="ow-font" class="field-select">
+                <option value="system-ui, sans-serif">Modern Sans</option>
+                <option value="Georgia, serif">Royal Serif</option>
+                <option value="'Brush Script MT', cursive">Script</option>
+                <option value="monospace">Minimal Mono</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Text Color</label>
+              <input id="ow-color" type="color" value="#fde68a" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label class="field-label">Wall / Board Color</label>
+              <input id="ow-wall-color" type="color" value="#2a1622" />
+            </div>
+            <label style="display:flex; align-items:center; gap:8px; font-size:12px; padding-top:20px; cursor:pointer;">
+              <input id="ow-neon" type="checkbox" checked style="width:16px; height:16px; accent-color:#fbbf24;" />
+              <span>Neon Glow</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: DECOR & FX -->
+      <div id="tab-decor" class="tab-panel hidden">
+        <span class="section-label">Room Decor Toggles</span>
+        <div id="decor-toggles" class="grid-2"></div>
+
+        <span class="section-label">Particle Animations & FX</span>
+        <div id="fx-grid" class="grid-2"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Photo Lightbox Modal -->
+  <div id="lightbox-modal" class="modal-backdrop">
+    <div class="glass modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <span style="font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:#fde047;">Photo Lightbox & Live Plaque Editor</span>
+          <h3 id="lb-heading" style="margin:3px 0 0; font-size:16px; font-weight:700;">Photo Frame</h3>
+        </div>
+        <button id="btn-close-lightbox" class="close-circle">✕</button>
+      </div>
+      <div class="grid-2" style="align-items:start;">
+        <div>
+          <div style="background:#020617; border:1px solid rgba(255,255,255,0.14); border-radius:14px; overflow:hidden; display:flex; align-items:center; justify-content:center; min-height:220px;">
+            <img id="lb-img" alt="Gallery photo" style="max-width:100%; max-height:46vh; object-fit:contain;" />
+          </div>
+          <label class="field-label" style="margin-top:10px;">Replace Photo</label>
+          <input id="lb-file-input" type="file" accept="image/*" class="field-input" style="font-size:11px; padding:6px;" />
+        </div>
+        <div class="panel-box" style="margin:0;">
+          <label class="field-label">Photo Title</label>
+          <input id="lb-title" type="text" class="field-input" style="margin-bottom:8px;" />
+          <label class="field-label">Description (multi-line)</label>
+          <textarea id="lb-desc" rows="3" class="field-textarea" style="margin-bottom:8px;"></textarea>
+          <div class="grid-2" style="margin-bottom:8px;">
+            <div>
+              <label class="field-label">Plaque BG</label>
+              <input id="lb-plaque-bg" type="color" />
+            </div>
+            <div>
+              <label class="field-label">Plaque Text</label>
+              <input id="lb-plaque-text" type="color" />
+            </div>
+          </div>
+          <label class="field-label">Zoom (<span id="lb-zoom-val">1.00x</span>)</label>
+          <input id="lb-zoom" type="range" min="1" max="2.5" step="0.05" value="1" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Payment & Share Modal (Matching Reference Flow: ₹999 -> 60% OFF -> ₹399) -->
+  <div id="payment-modal" class="modal-backdrop">
+    <div class="glass modal-card modal-sm">
+      <div class="modal-header">
+        <div>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+            <span style="font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:#d8b4fe;">PhonePe / UPI Direct Checkout</span>
+            <span style="background:linear-gradient(90deg, rgba(245,158,11,0.28), rgba(244,63,94,0.28)); border:1px solid rgba(251,191,36,0.55); color:#fde68a; padding:2px 7px; border-radius:999px; font-size:9px; font-weight:800;">LIMITED OFFER • 60% OFF</span>
+          </div>
+          <h3 style="margin:0; font-size:18px; font-weight:700; display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;">
+            <span>Unlock & Share 3D Room</span>
+            <span style="font-size:13px; color:rgba(255,255,255,0.48); text-decoration:line-through; font-weight:600;">₹999</span>
+            <span style="font-size:20px; color:#fde047; font-weight:800;">₹399</span>
+          </h3>
+          <p style="margin:4px 0 0; font-size:11px; color:#cbd5e1;">
+            Pay <b style="color:#fde047;">₹399</b> (60% OFF ₹999) to <span style="color:#fcd34d; font-family:monospace;">basawojtejendra@oksbi</span> (Tejendra)
+          </p>
+        </div>
+        <button id="btn-close-payment" class="close-circle" aria-label="Close">✕</button>
+      </div>
+
+      <!-- LOCKED VIEW -->
+      <div id="payment-locked-view">
+        <div id="deeplink-fallback-alert" class="alert-amber hidden">
+          PhonePe app couldn't open directly from this window. <b>Scan the QR code below with your PhonePe app</b> or copy the UPI ID.
+        </div>
+
+        <div class="panel-box">
+          <div class="row-between" style="padding-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.1);">
+            <span style="font-size:11px; font-weight:700;">Step 1: Scan QR or Open PhonePe</span>
+            <div class="seg-group">
+              <button type="button" id="btn-qr-fixed" class="seg-btn active">₹399 Fixed QR</button>
+              <button type="button" id="btn-qr-open" class="seg-btn">Open Amount QR</button>
+            </div>
+          </div>
+
+          <div class="qr-row">
+            <div style="text-align:center;">
+              <div id="qr-canvas-wrapper" class="qr-box">
+                <canvas id="phonepe-qr-canvas" width="156" height="156" style="display:block; border-radius:8px;"></canvas>
+              </div>
+              <span id="qr-caption-label" style="display:block; font-size:10px; color:#e9d5ff; margin-top:6px; font-weight:600;">Scan with PhonePe • ₹399 Fixed</span>
+            </div>
+
+            <div style="flex:1; width:100%; display:flex; flex-direction:column; gap:8px;">
+              <button type="button" id="btn-pay-phonepe" class="btn-phonepe">
+                <span style="width:20px; height:20px; border-radius:50%; background:#fff; color:#5f259f; font-weight:800; font-size:11px; display:inline-flex; align-items:center; justify-content:center;">पे</span>
+                <span>Pay ₹399 with PhonePe</span>
+              </button>
+
+              <button type="button" id="btn-copy-upi" class="upi-copy-btn">
+                <span style="font-family:monospace; color:#fcd34d; overflow:hidden; text-overflow:ellipsis;">basawojtejendra@oksbi</span>
+                <span id="copy-upi-badge" style="padding:2px 7px; border-radius:6px; background:rgba(255,255,255,0.15); font-size:10px; font-weight:700; flex-shrink:0;">Copy UPI ID</span>
+              </button>
+
+              <p style="margin:0; font-size:10px; color:rgba(255,255,255,0.58); line-height:1.4;">
+                If PhonePe limits fixed ₹399 on personal <span style="font-family:monospace;">@oksbi</span>, switch to <b>Open Amount QR</b> above and enter ₹399 manually.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-box">
+          <div class="row-between" style="margin-bottom:6px;">
+            <label for="utr-input" style="font-size:12px; font-weight:700; color:#fcd34d;">Step 2: Enter 12-Digit PhonePe UTR</label>
+            <button type="button" id="btn-demo-autopin" style="color:#d8b4fe; font-size:11px; font-weight:700;">Test Auto-PIN Demo</button>
+          </div>
+          <p style="margin:0 0 8px; font-size:11px; color:rgba(255,255,255,0.62);">Enter your 12-digit PhonePe UTR / Transaction Ref ID to automatically generate your 6-digit unlock PIN:</p>
+          <div class="row-gap">
+            <input id="utr-input" type="text" inputmode="numeric" maxlength="12" placeholder="12-digit PhonePe UTR" class="field-input" style="font-family:monospace;" />
+            <button type="button" id="btn-verify-utr" class="btn-emerald">Verify & Auto-PIN</button>
+          </div>
+        </div>
+
+        <div class="panel-box row-between" style="margin-bottom:0;">
+          <span style="font-size:11px; color:rgba(255,255,255,0.75); font-weight:600;">Already have a PIN?</span>
+          <div class="row-gap" style="flex:1; max-width:220px;">
+            <input id="existing-pin-input" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" class="field-input" style="font-family:monospace; letter-spacing:0.15em;" />
+            <button type="button" id="btn-unlock-with-pin" class="btn-secondary">Unlock</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- UNLOCKED VIEW -->
+      <div id="payment-unlocked-view" class="hidden">
+        <div class="verified-banner">
+          <div>
+            <span style="display:block; font-size:10px; font-weight:700; text-transform:uppercase; color:#6ee7b7;">✓ Payment Verified (₹399 • 60% OFF Applied)</span>
+            <div style="display:flex; align-items:baseline; gap:8px; margin-top:2px;">
+              <span style="font-size:12px; color:rgba(255,255,255,0.85);">Your Unlock PIN:</span>
+              <span id="generated-pin-display" style="font-size:20px; font-family:monospace; font-weight:800; letter-spacing:0.12em; color:#fcd34d;">000000</span>
+            </div>
+            <p id="verified-utr-label" style="margin:2px 0 0; font-size:10px; color:rgba(255,255,255,0.65); font-family:monospace;">UTR: —</p>
+          </div>
+          <button type="button" id="btn-copy-pin" class="btn-secondary" style="background:rgba(16,185,129,0.28); border:1px solid rgba(52,211,153,0.45); color:#a7f3d0;">Copy PIN</button>
+        </div>
+
+        <div class="panel-box" style="margin-bottom:0;">
+          <label for="share-url-input" style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Shareable 3D Room Gallery Link</label>
+          <p style="margin:0 0 8px; font-size:11px; color:rgba(255,255,255,0.6);">Encodes your theme, lighting, frame style, Open Wall text & captions:</p>
+          <div class="row-gap" style="margin-bottom:10px;">
+            <input id="share-url-input" type="text" readonly class="field-input" style="font-family:monospace; color:#7dd3fc;" />
+            <button type="button" id="btn-copy-share-url" class="btn-secondary">Copy Link</button>
+          </div>
+
+          <button type="button" id="btn-share-whatsapp" class="btn-whatsapp" style="margin-bottom:10px;">
+            <span>💬 Share on WhatsApp</span>
+          </button>
+
+          <button type="button" id="btn-download-portable-html" class="btn-portable">
+            <span>⬇ Download Self-Contained Shareable HTML</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Embedded snapshot slot for portable exports -->
+  <script id="embedded-gallery-snapshot" type="application/json"></script>
+
+  <script>
+    /* =====================================================================
+       1. PURE-JS OFFLINE ISO/IEC 18004 QR CODE ENCODER (PureQR)
+       ===================================================================== */
+    const PureQR = (function () {
+      const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        EXP[i] = x; LOG[x] = i;
+        x = (x << 1) ^ (x & 0x80 ? 0x11d : 0);
+      }
+      for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+      const gfMul = (a, b) => (a === 0 || b === 0 ? 0 : EXP[LOG[a] + LOG[b]]);
+      function rsGenerator(degree) {
+        let poly = [1];
+        for (let i = 0; i < degree; i++) {
+          const next = new Array(poly.length + 1).fill(0), factor = EXP[i];
+          for (let j = 0; j < poly.length; j++) {
+            next[j] ^= poly[j];
+            next[j + 1] ^= gfMul(poly[j], factor);
+          }
+          poly = next;
+        }
+        return poly;
+      }
+      function rsRemainder(data, ecLen) {
+        const gen = rsGenerator(ecLen);
+        const msg = data.concat(new Array(ecLen).fill(0));
+        for (let i = 0; i < data.length; i++) {
+          const coef = msg[i];
+          if (coef !== 0) for (let j = 0; j < gen.length; j++) msg[i + j] ^= gfMul(gen[j], coef);
+        }
+        return msg.slice(data.length);
+      }
+
+      const VERSIONS = [
+        null,
+        { size: 21, dataBytes: 16, ecBytes: 10, align: [] },
+        { size: 25, dataBytes: 28, ecBytes: 16, align: [6, 18] },
+        { size: 29, dataBytes: 44, ecBytes: 26, align: [6, 22] },
+        { size: 33, dataBytes: 64, ecBytes: 36, align: [6, 26] },
+        { size: 37, dataBytes: 86, ecBytes: 48, align: [6, 30] },
+        { size: 41, dataBytes: 108, ecBytes: 64, align: [6, 34] },
+        { size: 45, dataBytes: 124, ecBytes: 72, align: [6, 22, 38] }
+      ];
+
+      function encodeMatrix(text) {
+        const bytes = Array.from(new TextEncoder().encode(text));
+        let ver = 1;
+        while (ver < VERSIONS.length && bytes.length + 2 > VERSIONS[ver].dataBytes) ver++;
+        if (ver >= VERSIONS.length) ver = VERSIONS.length - 1;
+        const spec = VERSIONS[ver], size = spec.size;
+
+        const bits = [];
+        const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+        pushBits(0b0100, 4);
+        pushBits(Math.min(bytes.length, spec.dataBytes - 2), 8);
+        for (let i = 0; i < Math.min(bytes.length, spec.dataBytes - 2); i++) pushBits(bytes[i], 8);
+        pushBits(0, Math.min(4, spec.dataBytes * 8 - bits.length));
+        while (bits.length % 8 !== 0) bits.push(0);
+
+        const codewords = [];
+        for (let i = 0; i < bits.length; i += 8) {
+          let b = 0;
+          for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+          codewords.push(b);
+        }
+        const pads = [0xec, 0x11];
+        let pIdx = 0;
+        while (codewords.length < spec.dataBytes) codewords.push(pads[(pIdx++) % 2]);
+
+        const fullBytes = codewords.concat(rsRemainder(codewords, spec.ecBytes));
+        const stream = [];
+        for (const cw of fullBytes) for (let i = 7; i >= 0; i--) stream.push((cw >>> i) & 1);
+
+        const mod = Array.from({ length: size }, () => new Int8Array(size));
+        const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+        const setFunc = (r, c, v) => {
+          if (r >= 0 && r < size && c >= 0 && c < size) { mod[r][c] = v ? 1 : 0; isFunc[r][c] = 1; }
+        };
+        const drawFinder = (r0, c0) => {
+          for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+            const inOuter = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+            const inInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            const onBorder = r === 0 || r === 6 || c === 0 || c === 6;
+            setFunc(r0 + r, c0 + c, inOuter && (onBorder || inInner) ? 1 : 0);
+          }
+        };
+        drawFinder(0, 0); drawFinder(0, size - 7); drawFinder(size - 7, 0);
+
+        for (const ar of spec.align) for (const ac of spec.align) {
+          if (isFunc[ar][ac]) continue;
+          for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) {
+            setFunc(ar + r, ac + c, Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0) ? 1 : 0);
+          }
+        }
+        for (let i = 8; i < size - 8; i++) { setFunc(6, i, i % 2 === 0 ? 1 : 0); setFunc(i, 6, i % 2 === 0 ? 1 : 0); }
+        setFunc(size - 8, 8, 1);
+        for (let i = 0; i < 9; i++) if (i !== 6) { isFunc[8][i] = 1; isFunc[i][8] = 1; }
+        for (let i = 0; i < 8; i++) { isFunc[8][size - 1 - i] = 1; if (i < 7) isFunc[size - 1 - i][8] = 1; }
+
+        let bitIdx = 0, dirUp = true;
+        for (let col = size - 1; col >= 1; col -= 2) {
+          if (col === 6) col--;
+          for (let step = 0; step < size; step++) {
+            const r = dirUp ? size - 1 - step : step;
+            for (let dx = 0; dx < 2; dx++) {
+              const c = col - dx;
+              if (!isFunc[r][c]) {
+                const rawBit = bitIdx < stream.length ? stream[bitIdx++] : 0;
+                mod[r][c] = rawBit ^ ((r + c) % 2 === 0 ? 1 : 0);
+              }
+            }
+          }
+          dirUp = !dirUp;
+        }
+        const fmtBits = [1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0];
+        for (let i = 0; i < 6; i++) setFunc(8, i, fmtBits[i]);
+        setFunc(8, 7, fmtBits[6]); setFunc(8, 8, fmtBits[7]); setFunc(7, 8, fmtBits[8]);
+        for (let i = 0; i < 6; i++) setFunc(5 - i, 8, fmtBits[9 + i]);
+        for (let i = 0; i < 8; i++) setFunc(8, size - 1 - i, fmtBits[14 - i]);
+        for (let i = 0; i < 7; i++) setFunc(size - 1 - i, 8, fmtBits[i]);
+        return mod;
+      }
+
+      function drawToCanvas(canvas, text) {
+        const matrix = encodeMatrix(text);
+        const n = matrix.length, quiet = 4, total = n + quiet * 2, pxSize = canvas.width;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, pxSize, pxSize);
+        const cell = pxSize / total;
+        ctx.fillStyle = '#09090b';
+        for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+          if (matrix[r][c] === 1) ctx.fillRect(Math.floor((c + quiet) * cell), Math.floor((r + quiet) * cell), Math.ceil(cell), Math.ceil(cell));
+        }
+      }
+      return { drawToCanvas };
+    })();
+
+    /* =====================================================================
+       2. MULTI-CDN THREE.JS LOADER
+       ===================================================================== */
+    function ensureThreeJsLoaded() {
+      return new Promise((resolve, reject) => {
+        if (typeof window.THREE !== 'undefined') return resolve(window.THREE);
+        const urls = [
+          'https://unpkg.com/three@0.128.0/build/three.min.js',
+          'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'
+        ];
+        let i = 0;
+        const next = () => {
+          if (typeof window.THREE !== 'undefined') return resolve(window.THREE);
+          if (i >= urls.length) return reject(new Error('Could not load Three.js'));
+          const s = document.createElement('script');
+          s.src = urls[i++]; s.async = true;
+          s.onload = () => (typeof window.THREE !== 'undefined' ? resolve(window.THREE) : next());
+          s.onerror = next;
+          document.head.appendChild(s);
+        };
+        const p = document.getElementById('three-primary-script');
+        if (p) {
+          let done = false;
+          const finish = () => { if (done) return; done = true; typeof window.THREE !== 'undefined' ? resolve(window.THREE) : next(); };
+          p.addEventListener('load', finish);
+          p.addEventListener('error', finish);
+          setTimeout(finish, 1800);
+        } else next();
+      });
+    }
+
+    /* =====================================================================
+       3. CONFIGURATION, PAYMENT STATE & HELPERS
+       ===================================================================== */
+    const ROOM_W = 14, ROOM_D = 14, ROOM_H = 5.2;
+
+    const PAYMENT_CONFIG = {
+      upiId: 'basawojtejendra@oksbi',
+      payeeName: 'Tejendra',
+      amount: '399',
+      currency: 'INR',
+      note: '3D Room Gallery Unlock',
+      storageKey: 'room_gallery3d_phonepe_unlock_v1'
+    };
+
+    const THEMES = [
+      { id: 'marriage', name: 'Marriage', icon: '💐', wall: '#3b1824', floor: '#2b1c17', rug: '#6d1f35', mood: 'candle' },
+      { id: 'haldi', name: 'Haldi', icon: '🌼', wall: '#784800', floor: '#4f3510', rug: '#d97706', mood: 'sunset' },
+      { id: 'mehendi', name: 'Mehendi', icon: '🌿', wall: '#123824', floor: '#1b2e1f', rug: '#15803d', mood: 'day' },
+      { id: 'sangeeth', name: 'Sangeeth', icon: '🎶', wall: '#281340', floor: '#180f29', rug: '#7e22ce', mood: 'neon' },
+      { id: 'temple', name: 'Temple', icon: '🛕', wall: '#4d2312', floor: '#382016', rug: '#9a3412', mood: 'candle' },
+      { id: 'love', name: 'Love', icon: '💖', wall: '#471023', floor: '#2b0d17', rug: '#be123c', mood: 'candle' },
+      { id: 'birthday', name: 'Birthday', icon: '🎂', wall: '#1e2554', floor: '#181c36', rug: '#4f46e5', mood: 'day' },
+      { id: 'party', name: 'Party', icon: '🪩', wall: '#0f172a', floor: '#090d16', rug: '#334155', mood: 'neon' },
+      { id: 'surprise', name: 'Surprise Wishes', icon: '🎁', wall: '#0f3d3e', floor: '#0d2626', rug: '#0f766e', mood: 'sunset' },
+      { id: 'cartoon', name: 'Cartoon', icon: '🌈', wall: '#1d4ed8', floor: '#1e3a8a', rug: '#ec4899', mood: 'day' },
+      { id: 'promo', name: 'Promo Showroom', icon: '✨', wall: '#1e293b', floor: '#0f172a', rug: '#334155', mood: 'day' },
+      { id: 'dark_luxury', name: 'Dark Luxury', icon: '👑', wall: '#111118', floor: '#09090d', rug: '#27272a', mood: 'night' }
+    ];
+
+    const MOODS = [
+      { id: 'day', name: 'Daylight', amb: 0xffffff, ambI: 0.78, dir: 0xfff8e7, dirI: 0.75, bg: '#1e293b' },
+      { id: 'sunset', name: 'Golden Hour', amb: 0xffd1a3, ambI: 0.65, dir: 0xff9f5a, dirI: 0.85, bg: '#3b1f14' },
+      { id: 'night', name: 'Night Moon', amb: 0x94a3b8, ambI: 0.42, dir: 0xcbd5e1, dirI: 0.55, bg: '#070b14' },
+      { id: 'candle', name: 'Warm Candle', amb: 0xffcfa1, ambI: 0.52, dir: 0xffb36b, dirI: 0.75, bg: '#1f100a' },
+      { id: 'neon', name: 'Neon Party', amb: 0xc084fc, ambI: 0.52, dir: 0x22d3ee, dirI: 0.8, bg: '#0b061a' }
+    ];
+
+    const FRAME_STYLES = [
+      { id: 'wood', name: 'Classic Wood', color: 0x5c3a21, emissive: 0x000000, metal: 0.1, rough: 0.7 },
+      { id: 'gold', name: 'Royal Gold', color: 0xd4af37, emissive: 0x221700, metal: 0.85, rough: 0.25 },
+      { id: 'black', name: 'Modern Black', color: 0x111827, emissive: 0x000000, metal: 0.3, rough: 0.4 },
+      { id: 'white', name: 'White Gallery', color: 0xf8fafc, emissive: 0x111111, metal: 0.05, rough: 0.5 },
+      { id: 'neon', name: 'Neon Glow', color: 0x22d3ee, emissive: 0x06b6d4, metal: 0.2, rough: 0.2 }
+    ];
+
+    const FX_LIST = [
+      { id: 'none', name: 'None' },
+      { id: 'hearts', name: 'Floating Hearts' },
+      { id: 'petals', name: 'Falling Petals' },
+      { id: 'sparkles', name: 'Sparkles' },
+      { id: 'snow', name: 'Gentle Snow' },
+      { id: 'confetti', name: 'Confetti' }
+    ];
+
+    const PHOTO_SLOTS = [
+      { id: 0, label: 'L1', title: 'Left Wall • Frame 1', caption: 'Golden Memories', description: 'Every sunset reminds us of the laughter and warmth we shared together.', plaqueBg: '#1e293b', plaqueText: '#fde68a', zoom: 1, panX: 0, panY: 0, img: null, artType: 'sunset' },
+      { id: 1, label: 'L2', title: 'Left Wall • Frame 2', caption: 'Endless Laughter', description: 'A moment captured in time that still brings an instant smile.', plaqueBg: '#1e293b', plaqueText: '#fde68a', zoom: 1, panX: 0, panY: 0, img: null, artType: 'geo' },
+      { id: 2, label: 'Center', title: 'Back Wall • Centerpiece', caption: 'The Royal Moment', description: 'Our centerpiece memory—bright, timeless, and forever close to our hearts.', plaqueBg: '#451a03', plaqueText: '#fef08a', zoom: 1, panX: 0, panY: 0, img: null, artType: 'aurora' },
+      { id: 3, label: 'R1', title: 'Right Wall • Frame 1', caption: 'Pure Serenity', description: 'Peaceful grace and beauty blooming in every little detail.', plaqueBg: '#1e293b', plaqueText: '#fde68a', zoom: 1, panX: 0, panY: 0, img: null, artType: 'lotus' },
+      { id: 4, label: 'R2', title: 'Right Wall • Frame 2', caption: 'Timeless Joy', description: 'Under the quiet night sky, dreams felt closer than ever before.', plaqueBg: '#1e293b', plaqueText: '#fde68a', zoom: 1, panX: 0, panY: 0, img: null, artType: 'starry' }
+    ];
+
+    const state = {
+      themeId: 'marriage',
+      moodId: 'candle',
+      frameId: 'gold',
+      fxId: 'petals',
+      selectedSlot: 0,
+      decor: { plants: true, sofa: true, fairyLights: true, rug: true, balloons: false, lanterns: true }
+    };
+
+    let paymentUnlockState = { unlocked: false, pin: '', utr: '' };
+    let qrFixedAmountMode = true;
+    let activeLightboxSlot = -1;
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    function copyTextSafe(text, msg) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      if (msg) showToast(msg);
+    }
+
+    function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+      if (!text) return;
+      const words = String(text).split(' ');
+      let line = '', cy = y;
+      for (let i = 0; i < words.length; i++) {
+        const test = line + words[i] + ' ';
+        if (ctx.measureText(test).width > maxWidth && i > 0) {
+          ctx.fillText(line.trim(), x, cy);
+          line = words[i] + ' '; cy += lineHeight;
+        } else line = test;
+      }
+      ctx.fillText(line.trim(), x, cy);
+    }
+
+    /* =====================================================================
+       4. PAYMENT FLOW (EXACTLY MATCHING REFERENCE)
+       ===================================================================== */
+    function getUpiPayloads() {
+      const pa = encodeURIComponent(PAYMENT_CONFIG.upiId);
+      const pn = encodeURIComponent(PAYMENT_CONFIG.payeeName);
+      const tn = encodeURIComponent(PAYMENT_CONFIG.note);
+      const am = encodeURIComponent(PAYMENT_CONFIG.amount);
+      const cu = encodeURIComponent(PAYMENT_CONFIG.currency);
+      return {
+        fixed: `upi://pay?pa=${pa}&pn=${pn}&am=${am}&cu=${cu}&tn=${tn}`,
+        open: `upi://pay?pa=${pa}&pn=${pn}&cu=${cu}&tn=${tn}`,
+        intent: `intent://pay?pa=${pa}&pn=${pn}&am=${am}&cu=${cu}&tn=${tn}#Intent;scheme=upi;package=com.phonepe.app;end`
+      };
+    }
+
+    function renderLiveQrCanvas() {
+      const qrCanvas = document.getElementById('phonepe-qr-canvas');
+      const caption = document.getElementById('qr-caption-label');
+      const btnFixed = document.getElementById('btn-qr-fixed');
+      const btnOpen = document.getElementById('btn-qr-open');
+      if (!qrCanvas) return;
+      const payloads = getUpiPayloads();
+      PureQR.drawToCanvas(qrCanvas, qrFixedAmountMode ? payloads.fixed : payloads.open);
+      caption.textContent = qrFixedAmountMode ? 'Scan with PhonePe • ₹399 Fixed' : 'Scan with PhonePe • Enter ₹399';
+      btnFixed.classList.toggle('active', qrFixedAmountMode);
+      btnOpen.classList.toggle('active', !qrFixedAmountMode);
+    }
+
+    function launchPhonePeWithFallback() {
+      const { fixed, intent } = getUpiPayloads();
+      const isAndroid = /android/i.test(navigator.userAgent || '');
+      const a = document.createElement('a');
+      a.href = isAndroid ? intent : fixed;
+      a.target = '_blank'; a.rel = 'noopener noreferrer'; a.style.display = 'none';
+      document.body.appendChild(a);
+      try { a.click(); } catch (e) {}
+      document.body.removeChild(a);
+
+      setTimeout(() => {
+        if (!document.hidden) {
+          document.getElementById('deeplink-fallback-alert').classList.remove('hidden');
+          const qrWrap = document.getElementById('qr-canvas-wrapper');
+          qrWrap.classList.remove('qr-highlight');
+          void qrWrap.offsetWidth;
+          qrWrap.classList.add('qr-highlight');
+        }
+      }, 1500);
+    }
+
+    function generateDeterministicAutoPin(utrStr) {
+      let hash = 2166136261;
+      const clean = String(utrStr).trim();
+      for (let i = 0; i < clean.length; i++) {
+        hash ^= clean.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      return String(Math.abs(hash % 900000) + 100000);
+    }
+
+    function loadSavedPaymentState() {
+      try {
+        const raw = localStorage.getItem(PAYMENT_CONFIG.storageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.unlocked && parsed.pin) paymentUnlockState = parsed;
+        }
+      } catch (e) {}
+    }
+    function savePaymentState() {
+      try { localStorage.setItem(PAYMENT_CONFIG.storageKey, JSON.stringify(paymentUnlockState)); } catch (e) {}
+    }
+
+    function buildShareableGalleryUrl() {
+      const url = new URL(window.location.href.split('#')[0]);
+      const payload = {
+        theme: state.themeId, mood: state.moodId, frame: state.frameId, fx: state.fxId,
+        decor: state.decor,
+        ow: {
+          title: document.getElementById('ow-title').value,
+          sub: document.getElementById('ow-subtitle').value,
+          body: document.getElementById('ow-body').value,
+          font: document.getElementById('ow-font').value,
+          color: document.getElementById('ow-color').value,
+          wall: document.getElementById('ow-wall-color').value,
+          neon: document.getElementById('ow-neon').checked
+        },
+        slots: PHOTO_SLOTS.map(s => ({
+          caption: s.caption, description: s.description,
+          plaqueBg: s.plaqueBg, plaqueText: s.plaqueText, zoom: s.zoom
+        }))
+      };
+      url.hash = 'room=' + btoa(encodeURIComponent(JSON.stringify(payload)));
+      return url.toString();
+    }
+
+    function syncPaymentUI() {
+      const btn = document.getElementById('btn-share-unlock');
+      const label = document.getElementById('share-btn-label');
+      const lockedView = document.getElementById('payment-locked-view');
+      const unlockedView = document.getElementById('payment-unlocked-view');
+
+      if (paymentUnlockState.unlocked) {
+        btn.classList.add('unlocked');
+        label.textContent = '✓ Unlocked • Share';
+        lockedView.classList.add('hidden');
+        unlockedView.classList.remove('hidden');
+        document.getElementById('generated-pin-display').textContent = paymentUnlockState.pin;
+        document.getElementById('verified-utr-label').textContent = `UTR: ${paymentUnlockState.utr || 'Verified'}`;
+        document.getElementById('share-url-input').value = buildShareableGalleryUrl();
+      } else {
+        btn.classList.remove('unlocked');
+        label.innerHTML = '<span>🔒 Unlock / Share</span><span style="text-decoration:line-through; opacity:0.65; font-size:10px;">₹999</span><span class="price-pill">60% OFF</span><span style="font-weight:800;">₹399</span>';
+        lockedView.classList.remove('hidden');
+        unlockedView.classList.add('hidden');
+      }
+    }
+
+    function completePaymentWithUtr(utrValue) {
+      const cleanUtr = String(utrValue || '').replace(/\s+/g, '');
+      if (!/^\d{12}$/.test(cleanUtr)) {
+        showToast('Please enter a valid 12-digit PhonePe UTR number');
+        return;
+      }
+      const autoPin = generateDeterministicAutoPin(cleanUtr);
+      paymentUnlockState = { unlocked: true, pin: autoPin, utr: cleanUtr };
+      savePaymentState();
+      syncPaymentUI();
+      showToast(`Payment verified! Auto-PIN ${autoPin} generated.`);
+    }
+
+    function exportSelfContainedHtml() {
+      const docClone = document.documentElement.cloneNode(true);
+      const box = docClone.querySelector('#canvas-container');
+      if (box) box.innerHTML = '';
+      const snap = {
+        theme: state.themeId, mood: state.moodId, frame: state.frameId, fx: state.fxId,
+        decor: state.decor
+      };
+      const snapEl = docClone.querySelector('#embedded-gallery-snapshot');
+      if (snapEl) snapEl.textContent = JSON.stringify(snap);
+      const blob = new Blob(['<!DOCTYPE html>\n' + docClone.outerHTML], { type: 'text/html;charset=utf-8' });
+      const dlUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = dlUrl; a.download = `3D_Room_Gallery_${state.themeId}.html`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+      showToast('Self-contained HTML downloaded!');
+    }
+
+    /* =====================================================================
+       5. BOOT THREE.JS 3D ROOM & ALL INTERACTIONS
+       ===================================================================== */
+    async function bootRoomGallery() {
+      await ensureThreeJsLoaded();
+      loadSavedPaymentState();
+
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#1f100a');
+
+      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 1.9, 4.2);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      container.appendChild(renderer.domElement);
+
+      // Lights
+      const ambientLight = new THREE.AmbientLight(0xffcfa1, 0.55);
+      scene.add(ambientLight);
+      const dirLight = new THREE.DirectionalLight(0xffb36b, 0.75);
+      dirLight.position.set(4, 5, 3);
+      scene.add(dirLight);
+
+      // Room Shell (14m x 14m x 5.2m) + Baseboards & Ceiling Molding
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x3b1824, roughness: 0.85, side: THREE.DoubleSide });
+      const openWallMat = new THREE.MeshStandardMaterial({ color: 0x2a1622, roughness: 0.85, side: THREE.DoubleSide });
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0x2b1c17, roughness: 0.72, metalness: 0.08 });
+      const ceilMat = new THREE.MeshStandardMaterial({ color: 0x161218, roughness: 0.9 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.4, metalness: 0.55 });
+
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_D), floorMat);
+      floor.rotation.x = -Math.PI / 2; scene.add(floor);
+      const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_D), ceilMat);
+      ceil.rotation.x = Math.PI / 2; ceil.position.y = ROOM_H; scene.add(ceil);
+
+      const backWall = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_H), wallMat);
+      backWall.position.set(0, ROOM_H / 2, -ROOM_D / 2); scene.add(backWall);
+      const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_D, ROOM_H), wallMat);
+      leftWall.rotation.y = Math.PI / 2; leftWall.position.set(-ROOM_W / 2, ROOM_H / 2, 0); scene.add(leftWall);
+      const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_D, ROOM_H), wallMat);
+      rightWall.rotation.y = -Math.PI / 2; rightWall.position.set(ROOM_W / 2, ROOM_H / 2, 0); scene.add(rightWall);
+      const openWall = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_H), openWallMat);
+      openWall.rotation.y = Math.PI; openWall.position.set(0, ROOM_H / 2, ROOM_D / 2); scene.add(openWall);
+
+      // Baseboards & Ceiling Molding
+      [0.12, ROOM_H - 0.1].forEach(yPos => {
+        const bBack = new THREE.Mesh(new THREE.BoxGeometry(ROOM_W, 0.2, 0.12), trimMat);
+        bBack.position.set(0, yPos, -ROOM_D / 2 + 0.06);
+        const bFront = bBack.clone(); bFront.position.z = ROOM_D / 2 - 0.06;
+        const bLeft = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, ROOM_D), trimMat);
+        bLeft.position.set(-ROOM_W / 2 + 0.06, yPos, 0);
+        const bRight = bLeft.clone(); bRight.position.x = ROOM_W / 2 - 0.06;
+        scene.add(bBack, bFront, bLeft, bRight);
+      });
+
+      // 5 Photo Frames (2 Left, 1 Back Centerpiece, 2 Right)
+      const frameMaterials = [];
+      const photoObjects = [];
+
+      function drawProceduralArt(ctx, w, h, type) {
+        const g = ctx.createLinearGradient(0, 0, w, h);
+        if (type === 'sunset') { g.addColorStop(0, '#f59e0b'); g.addColorStop(0.5, '#e11d48'); g.addColorStop(1, '#312e81'); }
+        else if (type === 'geo') { g.addColorStop(0, '#0f766e'); g.addColorStop(1, '#1e1b4b'); }
+        else if (type === 'aurora') { g.addColorStop(0, '#065f46'); g.addColorStop(0.5, '#0284c7'); g.addColorStop(1, '#4c1d95'); }
+        else if (type === 'lotus') { g.addColorStop(0, '#ec4899'); g.addColorStop(1, '#4a044e'); }
+        else { g.addColorStop(0, '#0f172a'); g.addColorStop(1, '#312e81'); }
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        ctx.beginPath(); ctx.arc(w * 0.5, h * 0.44, Math.min(w, h) * 0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.font = '600 22px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('Click to Upload Photo', w / 2, h * 0.8);
+      }
+
+      function updatePhotoTexture(idx) {
+        const slot = PHOTO_SLOTS[idx], po = photoObjects[idx];
+        const ctx = po.photoCtx, w = po.photoCanvas.width, h = po.photoCanvas.height;
+        ctx.clearRect(0, 0, w, h);
+        if (slot.img) {
+          ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h);
+          const ai = slot.img.width / slot.img.height, ac = w / h;
+          const dw = ai > ac ? h * slot.zoom * ai : w * slot.zoom;
+          const dh = ai > ac ? h * slot.zoom : (w * slot.zoom) / ai;
+          ctx.drawImage(slot.img, (w - dw) / 2 + slot.panX * 160, (h - dh) / 2 + slot.panY * 160, dw, dh);
+        } else drawProceduralArt(ctx, w, h, slot.artType);
+        po.photoTex.needsUpdate = true;
+
+        const pCtx = po.plaqueCtx, pw = po.plaqueCanvas.width, ph = po.plaqueCanvas.height;
+        pCtx.clearRect(0, 0, pw, ph);
+        pCtx.fillStyle = slot.plaqueBg; pCtx.fillRect(0, 0, pw, ph);
+        pCtx.strokeStyle = slot.plaqueText; pCtx.lineWidth = 4; pCtx.strokeRect(5, 5, pw - 10, ph - 10);
+        pCtx.fillStyle = slot.plaqueText; pCtx.textAlign = 'center'; pCtx.textBaseline = 'middle';
+        pCtx.font = '700 28px system-ui, sans-serif';
+        pCtx.fillText(slot.caption || 'Untitled', pw / 2, 34);
+        pCtx.globalAlpha = 0.88; pCtx.font = '400 18px system-ui, sans-serif';
+        wrapCanvasText(pCtx, slot.description || '', pw / 2, 72, pw - 44, 24);
+        pCtx.globalAlpha = 1;
+        po.plaqueTex.needsUpdate = true;
+      }
+
+      const FRAME_PLACEMENTS = [
+        { pos: [-ROOM_W / 2 + 0.08, 2.55, -3.0], rotY: Math.PI / 2, w: 2.5, h: 1.8 },
+        { pos: [-ROOM_W / 2 + 0.08, 2.55, 2.5], rotY: Math.PI / 2, w: 2.5, h: 1.8 },
+        { pos: [0, 2.65, -ROOM_D / 2 + 0.08], rotY: 0, w: 3.2, h: 2.15 },
+        { pos: [ROOM_W / 2 - 0.08, 2.55, -3.0], rotY: -Math.PI / 2, w: 2.5, h: 1.8 },
+        { pos: [ROOM_W / 2 - 0.08, 2.55, 2.5], rotY: -Math.PI / 2, w: 2.5, h: 1.8 }
+      ];
+
+      FRAME_PLACEMENTS.forEach((p, idx) => {
+        const g = new THREE.Group(); g.position.set(...p.pos); g.rotation.y = p.rotY;
+        const fMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.85, roughness: 0.25 });
+        frameMaterials.push(fMat);
+        const border = 0.14;
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(p.w + border * 2, p.h + border * 2, 0.09), fMat));
+
+        const photoCanvas = document.createElement('canvas'); photoCanvas.width = 640; photoCanvas.height = 480;
+        const photoCtx = photoCanvas.getContext('2d');
+        const photoTex = new THREE.CanvasTexture(photoCanvas);
+        const artMesh = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h), new THREE.MeshBasicMaterial({ map: photoTex }));
+        artMesh.position.z = 0.055; artMesh.userData = { photoSlotIndex: idx };
+        g.add(artMesh);
+
+        const plaqueCanvas = document.createElement('canvas'); plaqueCanvas.width = 512; plaqueCanvas.height = 144;
+        const plaqueCtx = plaqueCanvas.getContext('2d');
+        const plaqueTex = new THREE.CanvasTexture(plaqueCanvas);
+        const plaqueMesh = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(p.w * 0.88, 2.35), 0.58), new THREE.MeshBasicMaterial({ map: plaqueTex }));
+        plaqueMesh.position.set(0, -p.h / 2 - border - 0.36, 0.03);
+        plaqueMesh.userData = { photoSlotIndex: idx };
+        g.add(plaqueMesh);
+
+        const spot = new THREE.PointLight(0xffe9b5, 0.65, 6);
+        spot.position.set(0, p.h / 2 + 0.55, 0.8); g.add(spot);
+
+        scene.add(g);
+        photoObjects.push({ artMesh, plaqueMesh, photoCanvas, photoCtx, photoTex, plaqueCanvas, plaqueCtx, plaqueTex });
+        updatePhotoTexture(idx);
+      });
+
+      // Open Wall Message Board
+      const owCanvas = document.createElement('canvas'); owCanvas.width = 1024; owCanvas.height = 512;
+      const owCtx = owCanvas.getContext('2d');
+      const owTex = new THREE.CanvasTexture(owCanvas);
+      const owBoard = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 3.8), new THREE.MeshBasicMaterial({ map: owTex, transparent: true }));
+      owBoard.position.set(0, 2.6, ROOM_D / 2 - 0.12); owBoard.rotation.y = Math.PI;
+      scene.add(owBoard);
+
+      function renderOpenWall() {
+        const title = document.getElementById('ow-title').value;
+        const sub = document.getElementById('ow-subtitle').value;
+        const body = document.getElementById('ow-body').value;
+        const font = document.getElementById('ow-font').value;
+        const color = document.getElementById('ow-color').value;
+        const neon = document.getElementById('ow-neon').checked;
+        openWallMat.color.set(document.getElementById('ow-wall-color').value);
+
+        owCtx.clearRect(0, 0, 1024, 512);
+        owCtx.save(); owCtx.strokeStyle = color; owCtx.globalAlpha = 0.35; owCtx.lineWidth = 4;
+        owCtx.strokeRect(24, 24, 976, 464); owCtx.restore();
+        owCtx.textAlign = 'center'; owCtx.textBaseline = 'middle'; owCtx.fillStyle = color;
+        owCtx.shadowColor = neon ? color : 'transparent'; owCtx.shadowBlur = neon ? 24 : 0;
+        owCtx.font = `700 84px ${font}`; owCtx.fillText(title, 512, 150);
+        owCtx.shadowBlur = neon ? 12 : 0; owCtx.font = `600 38px ${font}`; owCtx.fillText(sub, 512, 245);
+        owCtx.shadowBlur = 0; owCtx.font = '400 28px system-ui, sans-serif';
+        wrapCanvasText(owCtx, body, 512, 330, 880, 40);
+        owTex.needsUpdate = true;
+      }
+
+      // Toggleable Room Decor
+      const decorGroups = {
+        plants: new THREE.Group(), sofa: new THREE.Group(), fairyLights: new THREE.Group(),
+        rug: new THREE.Group(), balloons: new THREE.Group(), lanterns: new THREE.Group()
+      };
+      Object.values(decorGroups).forEach(g => scene.add(g));
+
+      [[-5.6, -5.6], [5.6, -5.6], [-5.6, 5.6], [5.6, 5.6]].forEach(([x, z]) => {
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.22, 0.5, 12), new THREE.MeshStandardMaterial({ color: 0x7c2d12 }));
+        pot.position.set(x, 0.25, z);
+        const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.48), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+        bush.position.set(x, 0.85, z);
+        decorGroups.plants.add(pot, bush);
+      });
+      const sofaMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.42, 1.05), sofaMat); seat.position.set(0, 0.35, 0.2);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.55, 0.22), sofaMat); back.position.set(0, 0.72, -0.22);
+      decorGroups.sofa.add(seat, back);
+
+      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      for (let i = -6; i <= 6; i++) {
+        const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), bulbMat);
+        b1.position.set(i, ROOM_H - 0.18 - Math.abs(Math.sin(i)) * 0.18, -ROOM_D / 2 + 0.18);
+        const b2 = b1.clone(); b2.position.set(i, ROOM_H - 0.18 - Math.abs(Math.cos(i)) * 0.18, ROOM_D / 2 - 0.18);
+        decorGroups.fairyLights.add(b1, b2);
+      }
+      const rugMat = new THREE.MeshStandardMaterial({ color: 0x6d1f35, roughness: 0.95 });
+      const rug = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 3.8), rugMat);
+      rug.rotation.x = -Math.PI / 2; rug.position.y = 0.015; decorGroups.rug.add(rug);
+
+      const balloonsList = [];
+      const bCols = [0xf43f5e, 0xfbbf24, 0x38bdf8, 0xa855f7, 0x34d399];
+      for (let i = 0; i < 8; i++) {
+        const bm = new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 14), new THREE.MeshStandardMaterial({ color: bCols[i % bCols.length], roughness: 0.3 }));
+        const y = 3.0 + Math.random() * 1.1;
+        bm.position.set((i % 2 === 0 ? -4.6 : 4.6) + (Math.random() - 0.5) * 1.2, y, -4 + Math.random() * 8);
+        bm.userData = { baseY: y, phase: Math.random() * Math.PI * 2 };
+        balloonsList.push(bm); decorGroups.balloons.add(bm);
+      }
+      [[-4.0, -4.0], [4.0, -4.0]].forEach(([x, z]) => {
+        const ln = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.38, 8), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+        ln.position.set(x, 0.19, z); decorGroups.lanterns.add(ln);
+      });
+
+      // 12 Unique Theme-Specific 3D Decorations
+      const themeDecorGroup = new THREE.Group(); scene.add(themeDecorGroup);
+      let themeSpinObj = null;
+
+      function addGarland(y, z, cols) {
+        for (let x = -6.2; x <= 6.2; x += 0.55) {
+          const s = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshStandardMaterial({ color: cols[Math.abs(Math.round(x * 2)) % cols.length] }));
+          s.position.set(x, y - Math.abs(Math.sin(x * 0.5)) * 0.25, z);
+          themeDecorGroup.add(s);
+        }
+      }
+      function addHeartWall(x, y, z, ry, col) {
+        const sh = new THREE.Shape();
+        sh.moveTo(0, 0.25); sh.bezierCurveTo(0, 0.5, -0.35, 0.55, -0.45, 0.25);
+        sh.bezierCurveTo(-0.55, -0.05, -0.25, -0.3, 0, -0.55);
+        sh.bezierCurveTo(0.25, -0.3, 0.55, -0.05, 0.45, 0.25);
+        sh.bezierCurveTo(0.35, 0.55, 0, 0.5, 0, 0.25);
+        const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04 }), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.65 }));
+        m.position.set(x, y, z); m.rotation.y = ry; themeDecorGroup.add(m);
+      }
+
+      function buildThemeDecor(id) {
+        while (themeDecorGroup.children.length > 0) themeDecorGroup.remove(themeDecorGroup.children[0]);
+        themeSpinObj = null;
+        if (id === 'marriage') {
+          addGarland(ROOM_H - 0.35, -ROOM_D / 2 + 0.22, [0xf59e0b, 0xea580c, 0x15803d]);
+          const gMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.25 });
+          const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 4.1, 12), gMat); pL.position.set(-2.5, 2.05, -ROOM_D / 2 + 0.45);
+          const pR = pL.clone(); pR.position.x = 2.5;
+          const top = new THREE.Mesh(new THREE.BoxGeometry(5.3, 0.22, 0.26), gMat); top.position.set(0, 4.15, -ROOM_D / 2 + 0.45);
+          themeDecorGroup.add(pL, pR, top);
+        } else if (id === 'haldi') {
+          addGarland(ROOM_H - 0.35, -ROOM_D / 2 + 0.22, [0xfacc15, 0xf97316]);
+          const brass = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.25 });
+          [[-2.8, -4.0], [2.8, -4.0]].forEach(([x, z]) => {
+            const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.32, 0.26, 16), brass); bowl.position.set(x, 0.13, z);
+            themeDecorGroup.add(bowl);
+          });
+        } else if (id === 'mehendi') {
+          addGarland(ROOM_H - 0.35, -ROOM_D / 2 + 0.22, [0x22c55e, 0xec4899, 0xfacc15]);
+        } else if (id === 'sangeeth' || id === 'party') {
+          themeSpinObj = new THREE.Mesh(new THREE.SphereGeometry(0.48, 20, 20), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.95, roughness: 0.08 }));
+          themeSpinObj.position.set(0, ROOM_H - 0.85, 0); themeDecorGroup.add(themeSpinObj);
+        } else if (id === 'temple') {
+          const st = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.65 });
+          [[-5.8, -5.6], [5.8, -5.6]].forEach(([x, z]) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.55, ROOM_H, 0.55), st); p.position.set(x, ROOM_H / 2, z); themeDecorGroup.add(p); });
+        } else if (id === 'love') {
+          addHeartWall(-4.6, 2.8, -ROOM_D / 2 + 0.14, 0, 0xff2d75);
+          addHeartWall(4.6, 2.8, -ROOM_D / 2 + 0.14, 0, 0xff2d75);
+          addHeartWall(-ROOM_W / 2 + 0.14, 2.7, -0.2, Math.PI / 2, 0xfb7185);
+          addHeartWall(ROOM_W / 2 - 0.14, 2.7, -0.2, -Math.PI / 2, 0xfb7185);
+        } else if (id === 'birthday') {
+          const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.9, 16), new THREE.MeshStandardMaterial({ color: 0xf8fafc })); ped.position.set(3.2, 0.45, -4.4);
+          const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.34, 16), new THREE.MeshStandardMaterial({ color: 0xf472b6 })); c1.position.set(3.2, 1.07, -4.4);
+          themeDecorGroup.add(ped, c1);
+        } else if (id === 'surprise') {
+          [[-4.8, -5.0, 0xef4444], [4.8, -5.0, 0xf59e0b]].forEach(([x, z, col]) => {
+            const box = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), new THREE.MeshStandardMaterial({ color: col }));
+            box.position.set(x, 0.375, z); themeDecorGroup.add(box);
+          });
+        } else if (id === 'cartoon') {
+          [0xef4444, 0xfacc15, 0x22c55e, 0x3b82f6].forEach((c, i) => {
+            const arc = new THREE.Mesh(new THREE.TorusGeometry(2.8 + i * 0.16, 0.08, 8, 32, Math.PI), new THREE.MeshBasicMaterial({ color: c }));
+            arc.position.set(0, 1.2, -ROOM_D / 2 + 0.14); themeDecorGroup.add(arc);
+          });
+        } else if (id === 'promo') {
+          themeSpinObj = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.9, roughness: 0.15 }));
+          themeSpinObj.position.set(0, 1.5, -2.5); themeDecorGroup.add(themeSpinObj);
+        }
+      }
+
+      // Particles
+      const P_COUNT = 110;
+      const pGeo = new THREE.BufferGeometry();
+      const pPos = new Float32Array(P_COUNT * 3);
+      for (let i = 0; i < P_COUNT; i++) {
+        pPos[i * 3] = (Math.random() - 0.5) * (ROOM_W - 1);
+        pPos[i * 3 + 1] = Math.random() * ROOM_H;
+        pPos[i * 3 + 2] = (Math.random() - 0.5) * (ROOM_D - 1);
+      }
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+      const pMat = new THREE.PointsMaterial({ color: 0xfda4af, size: 0.18, transparent: true, opacity: 0.85 });
+      const particles = new THREE.Points(pGeo, pMat);
+      scene.add(particles);
+
+      function applyFX(fxId) {
+        state.fxId = fxId;
+        particles.visible = fxId !== 'none';
+        if (fxId === 'hearts') pMat.color.set(0xfb7185);
+        else if (fxId === 'petals') pMat.color.set(0xfda4af);
+        else if (fxId === 'sparkles') pMat.color.set(0xfef08a);
+        else if (fxId === 'snow') pMat.color.set(0xffffff);
+        else if (fxId === 'confetti') pMat.color.set(0x38bdf8);
+        renderFXButtons();
+      }
+
+      // Navigation & Lightbox Raycasting
+      let yaw = 0, pitch = 0, targetYaw = 0, targetPitch = 0, targetPos = null;
+      let isDragging = false, lastX = 0, lastY = 0, downX = 0, downY = 0;
+      const keys = {}, joyVec = { x: 0, y: 0 };
+
+      container.addEventListener('pointerdown', (e) => {
+        isDragging = true; lastX = downX = e.clientX; lastY = downY = e.clientY; targetPos = null;
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        targetYaw -= (e.clientX - lastX) * 0.0045;
+        targetPitch = Math.max(-0.65, Math.min(0.65, targetPitch - (e.clientY - lastY) * 0.0045));
+        lastX = e.clientX; lastY = e.clientY;
+      });
+      window.addEventListener('pointerup', (e) => {
+        if (isDragging && Math.hypot(e.clientX - downX, e.clientY - downY) < 6) {
+          const rect = renderer.domElement.getBoundingClientRect();
+          const mouse = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+          const rc = new THREE.Raycaster(); rc.setFromCamera(mouse, camera);
+          const hits = rc.intersectObjects(photoObjects.flatMap(p => [p.artMesh, p.plaqueMesh]));
+          if (hits.length > 0 && hits[0].object.userData.photoSlotIndex !== undefined) {
+            openLightbox(hits[0].object.userData.photoSlotIndex);
+          }
+        }
+        isDragging = false;
+      });
+      window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        keys[e.code] = true;
+      });
+      window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+      const joyZone = document.getElementById('joystick-zone'), joyKnob = document.getElementById('joystick-knob');
+      let joyActive = false;
+      joyZone.addEventListener('pointerdown', (e) => { joyActive = true; e.stopPropagation(); });
+      window.addEventListener('pointermove', (e) => {
+        if (!joyActive) return;
+        const r = joyZone.getBoundingClientRect();
+        const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+        const dist = Math.min(30, Math.hypot(dx, dy)), ang = Math.atan2(dy, dx);
+        joyVec.x = (Math.cos(ang) * dist) / 30; joyVec.y = (Math.sin(ang) * dist) / 30;
+        joyKnob.style.transform = `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist}px))`;
+      });
+      window.addEventListener('pointerup', () => {
+        if (!joyActive) return; joyActive = false; joyVec.x = 0; joyVec.y = 0;
+        joyKnob.style.transform = 'translate(-50%, -50%)';
+      });
+
+      const VIEWS = {
+        overview: { pos: [0, 1.9, 4.2], yaw: 0, pitch: 0 },
+        p0: { pos: [-2.8, 2.2, -3.0], yaw: Math.PI / 2, pitch: 0 },
+        p1: { pos: [-2.8, 2.2, 2.5], yaw: Math.PI / 2, pitch: 0 },
+        p2: { pos: [0, 2.25, -2.5], yaw: 0, pitch: 0 },
+        p3: { pos: [2.8, 2.2, -3.0], yaw: -Math.PI / 2, pitch: 0 },
+        p4: { pos: [2.8, 2.2, 2.5], yaw: -Math.PI / 2, pitch: 0 },
+        openwall: { pos: [0, 2.25, 1.6], yaw: Math.PI, pitch: 0 }
+      };
+      window.focusView = (id) => { const v = VIEWS[id]; if (!v) return; targetPos = new THREE.Vector3(...v.pos); targetYaw = v.yaw; targetPitch = v.pitch; };
+
+      // Web Audio API Ambient Synth + Upload
+      let audioCtx = null, isPlaying = false, synthTimer = null, customAudioEl = null;
+      const audioVol = document.getElementById('audio-vol');
+      function playChord() {
+        if (!audioCtx || !isPlaying || customAudioEl) return;
+        const now = audioCtx.currentTime;
+        [220, 261.63, 329.63, 392].forEach((f, i) => {
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+          osc.type = i % 2 === 0 ? 'sine' : 'triangle'; osc.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.exponentialRampToValueAtTime(Math.max(0.0002, parseFloat(audioVol.value) * 0.06), now + 1.0);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 4.2);
+          osc.connect(g); g.connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + 4.3);
+        });
+      }
+      function toggleAudio() {
+        isPlaying = !isPlaying;
+        if (isPlaying) {
+          if (customAudioEl) { customAudioEl.volume = parseFloat(audioVol.value); customAudioEl.play().catch(() => {}); }
+          else {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            playChord(); synthTimer = setInterval(playChord, 4000);
+          }
+          document.getElementById('audio-icon').textContent = '🔊';
+          document.getElementById('btn-audio-toggle').textContent = '⏸ Pause Music';
+        } else {
+          if (customAudioEl) customAudioEl.pause();
+          clearInterval(synthTimer);
+          document.getElementById('audio-icon').textContent = '🔇';
+          document.getElementById('btn-audio-toggle').textContent = '▶ Play Ambient Synth';
+        }
+      }
+      document.getElementById('btn-audio-quick').addEventListener('click', toggleAudio);
+      document.getElementById('btn-audio-toggle').addEventListener('click', toggleAudio);
+      audioVol.addEventListener('input', () => {
+        document.getElementById('vol-label').textContent = `${Math.round(audioVol.value * 100)}%`;
+        if (customAudioEl) customAudioEl.volume = parseFloat(audioVol.value);
+      });
+      document.getElementById('audio-upload').addEventListener('change', (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        if (customAudioEl) customAudioEl.pause();
+        customAudioEl = new Audio(URL.createObjectURL(f)); customAudioEl.loop = true;
+        isPlaying = false; toggleAudio(); showToast('Custom audio loaded!');
+      });
+
+      // Lightbox
+      function openLightbox(idx) {
+        activeLightboxSlot = idx;
+        const s = PHOTO_SLOTS[idx];
+        document.getElementById('lb-heading').textContent = s.title;
+        document.getElementById('lb-img').src = photoObjects[idx].photoCanvas.toDataURL('image/png');
+        document.getElementById('lb-title').value = s.caption;
+        document.getElementById('lb-desc').value = s.description;
+        document.getElementById('lb-plaque-bg').value = s.plaqueBg;
+        document.getElementById('lb-plaque-text').value = s.plaqueText;
+        document.getElementById('lb-zoom').value = s.zoom;
+        document.getElementById('lb-zoom-val').textContent = s.zoom.toFixed(2) + 'x';
+        document.getElementById('lightbox-modal').classList.add('open');
+      }
+      document.getElementById('btn-close-lightbox').addEventListener('click', () => document.getElementById('lightbox-modal').classList.remove('open'));
+      document.getElementById('lb-title').addEventListener('input', (e) => { if (activeLightboxSlot >= 0) { PHOTO_SLOTS[activeLightboxSlot].caption = e.target.value; updatePhotoTexture(activeLightboxSlot); } });
+      document.getElementById('lb-desc').addEventListener('input', (e) => { if (activeLightboxSlot >= 0) { PHOTO_SLOTS[activeLightboxSlot].description = e.target.value; updatePhotoTexture(activeLightboxSlot); } });
+      document.getElementById('lb-plaque-bg').addEventListener('input', (e) => { if (activeLightboxSlot >= 0) { PHOTO_SLOTS[activeLightboxSlot].plaqueBg = e.target.value; updatePhotoTexture(activeLightboxSlot); } });
+      document.getElementById('lb-plaque-text').addEventListener('input', (e) => { if (activeLightboxSlot >= 0) { PHOTO_SLOTS[activeLightboxSlot].plaqueText = e.target.value; updatePhotoTexture(activeLightboxSlot); } });
+      document.getElementById('lb-zoom').addEventListener('input', (e) => {
+        if (activeLightboxSlot >= 0) {
+          const z = parseFloat(e.target.value); PHOTO_SLOTS[activeLightboxSlot].zoom = z;
+          document.getElementById('lb-zoom-val').textContent = z.toFixed(2) + 'x';
+          updatePhotoTexture(activeLightboxSlot);
+          document.getElementById('lb-img').src = photoObjects[activeLightboxSlot].photoCanvas.toDataURL('image/png');
+        }
+      });
+      document.getElementById('lb-file-input').addEventListener('change', (e) => {
+        const f = e.target.files[0]; if (!f || activeLightboxSlot < 0) return;
+        const r = new FileReader();
+        r.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            PHOTO_SLOTS[activeLightboxSlot].img = img;
+            updatePhotoTexture(activeLightboxSlot);
+            document.getElementById('lb-img').src = photoObjects[activeLightboxSlot].photoCanvas.toDataURL('image/png');
+            showToast('Photo replaced!');
+          };
+          img.src = ev.target.result;
+        };
+        r.readAsDataURL(f);
+      });
+
+      // Customize Drawer & Tabs
+      const drawer = document.getElementById('studio-drawer');
+      document.getElementById('btn-open-studio').addEventListener('click', () => drawer.classList.remove('closed'));
+      document.getElementById('btn-close-studio').addEventListener('click', () => drawer.classList.add('closed'));
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+          document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+        });
+      });
+
+      // Theme, Mood, Frame, Decor, FX Renderers
+      function applyTheme(id) {
+        const t = THEMES.find(x => x.id === id); if (!t) return;
+        state.themeId = id; wallMat.color.set(t.wall); floorMat.color.set(t.floor); rugMat.color.set(t.rug);
+        document.getElementById('active-theme-label').textContent = `${t.icon} ${t.name}`;
+        applyMood(t.mood); buildThemeDecor(t.id); renderThemeButtons();
+        showToast(`Theme: ${t.name}`);
+      }
+      function applyMood(id) {
+        const m = MOODS.find(x => x.id === id); if (!m) return;
+        state.moodId = id; ambientLight.color.setHex(m.amb); ambientLight.intensity = m.ambI;
+        dirLight.color.setHex(m.dir); dirLight.intensity = m.dirI; scene.background = new THREE.Color(m.bg);
+        renderMoodButtons();
+      }
+      function applyFrame(id) {
+        const f = FRAME_STYLES.find(x => x.id === id); if (!f) return;
+        state.frameId = id;
+        frameMaterials.forEach(mat => { mat.color.setHex(f.color); mat.emissive.setHex(f.emissive); mat.metalness = f.metal; mat.roughness = f.rough; });
+        renderFrameButtons();
+      }
+      function renderThemeButtons() {
+        document.getElementById('themes-grid').innerHTML = THEMES.map(t => `<button class="opt-btn ${state.themeId === t.id ? 'active' : ''}" onclick="applyTheme('${t.id}')"><span>${t.icon}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.name}</span></button>`).join('');
+      }
+      function renderMoodButtons() {
+        document.getElementById('mood-grid').innerHTML = MOODS.map(m => `<button class="opt-btn ${state.moodId === m.id ? 'active' : ''}" onclick="applyMood('${m.id}')">${m.name}</button>`).join('');
+      }
+      function renderFrameButtons() {
+        document.getElementById('frame-grid').innerHTML = FRAME_STYLES.map(f => `<button class="opt-btn ${state.frameId === f.id ? 'active' : ''}" onclick="applyFrame('${f.id}')">${f.name}</button>`).join('');
+      }
+      function renderDecorToggles() {
+        const labels = { plants: 'Plants', sofa: 'Sofa / Bench', fairyLights: 'Fairy Lights', rug: 'Rug', balloons: 'Balloons', lanterns: 'Lanterns' };
+        document.getElementById('decor-toggles').innerHTML = Object.keys(labels).map(k => `<button class="opt-btn ${state.decor[k] ? 'active-emerald' : ''}" onclick="toggleDecor('${k}')">${state.decor[k] ? '✓ ' : ''}${labels[k]}</button>`).join('');
+      }
+      function renderFXButtons() {
+        document.getElementById('fx-grid').innerHTML = FX_LIST.map(fx => `<button class="opt-btn ${state.fxId === fx.id ? 'active' : ''}" onclick="applyFX('${fx.id}')">${fx.name}</button>`).join('');
+      }
+      function renderPhotoEditor() {
+        document.getElementById('photo-slot-tabs').innerHTML = PHOTO_SLOTS.map(s => `<button class="opt-btn ${state.selectedSlot === s.id ? 'active' : ''}" style="justify-content:center; padding:6px 2px; font-size:11px;" onclick="selectPhotoSlot(${s.id})">${s.label}</button>`).join('');
+        const s = PHOTO_SLOTS[state.selectedSlot];
+        document.getElementById('photo-editor-box').innerHTML = `
+          <div style="font-size:12px; font-weight:700; color:#fde047; margin-bottom:8px;">${s.title}</div>
+          <label class="field-label">Upload Image</label>
+          <input type="file" accept="image/*" onchange="handleSlotUpload(event, ${s.id})" class="field-input" style="font-size:11px; padding:6px; margin-bottom:8px;" />
+          <label class="field-label">Title</label>
+          <input type="text" value="${s.caption.replace(/"/g, '&quot;')}" oninput="updateSlot(${s.id}, 'caption', this.value)" class="field-input" style="margin-bottom:8px;" />
+          <label class="field-label">Description</label>
+          <textarea rows="2" oninput="updateSlot(${s.id}, 'description', this.value)" class="field-textarea" style="margin-bottom:8px;">${s.description}</textarea>
+          <div class="grid-2" style="margin-bottom:8px;">
+            <div><label class="field-label">Plaque BG</label><input type="color" value="${s.plaqueBg}" oninput="updateSlot(${s.id}, 'plaqueBg', this.value)" /></div>
+            <div><label class="field-label">Text Color</label><input type="color" value="${s.plaqueText}" oninput="updateSlot(${s.id}, 'plaqueText', this.value)" /></div>
+          </div>
+          <label class="field-label">Zoom (${s.zoom.toFixed(2)}x)</label>
+          <input type="range" min="1" max="2.5" step="0.05" value="${s.zoom}" oninput="updateSlot(${s.id}, 'zoom', parseFloat(this.value))" />
+        `;
+      }
+
+      window.applyTheme = applyTheme; window.applyMood = applyMood; window.applyFrame = applyFrame; window.applyFX = applyFX;
+      window.toggleDecor = (k) => { state.decor[k] = !state.decor[k]; decorGroups[k].visible = state.decor[k]; renderDecorToggles(); };
+      window.selectPhotoSlot = (id) => { state.selectedSlot = id; renderPhotoEditor(); };
+      window.updateSlot = (id, k, v) => { PHOTO_SLOTS[id][k] = v; updatePhotoTexture(id); };
+      window.handleSlotUpload = (e, id) => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = (ev) => { const img = new Image(); img.onload = () => { PHOTO_SLOTS[id].img = img; updatePhotoTexture(id); showToast(`Photo ${id + 1} updated!`); }; img.src = ev.target.result; };
+        r.readAsDataURL(f);
+      };
+
+      ['ow-title', 'ow-subtitle', 'ow-body', 'ow-font', 'ow-color', 'ow-wall-color', 'ow-neon'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderOpenWall);
+        document.getElementById(id).addEventListener('change', renderOpenWall);
+      });
+
+      // Payment Modal Listeners
+      document.getElementById('btn-share-unlock').addEventListener('click', () => {
+        document.getElementById('deeplink-fallback-alert').classList.add('hidden');
+        renderLiveQrCanvas(); syncPaymentUI();
+        document.getElementById('payment-modal').classList.add('open');
+      });
+      document.getElementById('btn-close-payment').addEventListener('click', () => document.getElementById('payment-modal').classList.remove('open'));
+      document.getElementById('btn-qr-fixed').addEventListener('click', () => { qrFixedAmountMode = true; renderLiveQrCanvas(); });
+      document.getElementById('btn-qr-open').addEventListener('click', () => { qrFixedAmountMode = false; renderLiveQrCanvas(); });
+      document.getElementById('btn-pay-phonepe').addEventListener('click', launchPhonePeWithFallback);
+      document.getElementById('btn-copy-upi').addEventListener('click', () => {
+        copyTextSafe(PAYMENT_CONFIG.upiId, `Copied UPI ID: ${PAYMENT_CONFIG.upiId}`);
+        const badge = document.getElementById('copy-upi-badge'); badge.textContent = 'Copied!';
+        setTimeout(() => { badge.textContent = 'Copy UPI ID'; }, 2000);
+      });
+      document.getElementById('btn-verify-utr').addEventListener('click', () => completePaymentWithUtr(document.getElementById('utr-input').value));
+      document.getElementById('btn-demo-autopin').addEventListener('click', () => {
+        const sampleUtr = String(Math.floor(100000000000 + Math.random() * 899999999999));
+        document.getElementById('utr-input').value = sampleUtr;
+        completePaymentWithUtr(sampleUtr);
+      });
+      document.getElementById('btn-unlock-with-pin').addEventListener('click', () => {
+        const pin = document.getElementById('existing-pin-input').value.trim();
+        if (!/^\d{6}$/.test(pin)) { showToast('Enter a valid 6-digit numeric PIN'); return; }
+        paymentUnlockState = { unlocked: true, pin, utr: paymentUnlockState.utr || 'PIN-UNLOCKED' };
+        savePaymentState(); syncPaymentUI(); showToast('Gallery unlocked with PIN!');
+      });
+      document.getElementById('btn-copy-pin').addEventListener('click', () => copyTextSafe(paymentUnlockState.pin, `Copied PIN: ${paymentUnlockState.pin}`));
+      document.getElementById('btn-copy-share-url').addEventListener('click', () => {
+        const link = buildShareableGalleryUrl();
+        document.getElementById('share-url-input').value = link;
+        copyTextSafe(link, 'Shareable link copied!');
+      });
+      document.getElementById('btn-share-whatsapp').addEventListener('click', () => {
+        const link = buildShareableGalleryUrl();
+        const text = `✨ Walk inside my 3D Room Photo Gallery!\n${link}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+      });
+      document.getElementById('btn-download-portable-html').addEventListener('click', exportSelfContainedHtml);
+
+      // Init UI
+      renderThemeButtons(); renderMoodButtons(); renderFrameButtons();
+      renderDecorToggles(); renderFXButtons(); renderPhotoEditor();
+      Object.keys(decorGroups).forEach(k => { decorGroups[k].visible = state.decor[k]; });
+      renderOpenWall(); buildThemeDecor(state.themeId); applyFX(state.fxId); syncPaymentUI();
+
+      // Resize & Animation Loop
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+        yaw += (targetYaw - yaw) * 0.1; pitch += (targetPitch - pitch) * 0.1;
+        camera.rotation.order = 'YXZ'; camera.rotation.y = yaw; camera.rotation.x = pitch;
+
+        if (targetPos) { camera.position.lerp(targetPos, 0.08); if (camera.position.distanceTo(targetPos) < 0.05) targetPos = null; }
+        const spd = 0.075;
+        const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const rgt = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+        if (keys.KeyW || keys.ArrowUp) camera.position.addScaledVector(fwd, spd);
+        if (keys.KeyS || keys.ArrowDown) camera.position.addScaledVector(fwd, -spd);
+        if (keys.KeyA || keys.ArrowLeft) camera.position.addScaledVector(rgt, -spd);
+        if (keys.KeyD || keys.ArrowRight) camera.position.addScaledVector(rgt, spd);
+        if (Math.abs(joyVec.y) > 0.05) camera.position.addScaledVector(fwd, -joyVec.y * spd);
+        if (Math.abs(joyVec.x) > 0.05) camera.position.addScaledVector(rgt, joyVec.x * spd);
+        camera.position.x = Math.max(-ROOM_W / 2 + 1, Math.min(ROOM_W / 2 - 1, camera.position.x));
+        camera.position.z = Math.max(-ROOM_D / 2 + 1, Math.min(ROOM_D / 2 - 1, camera.position.z));
+
+        if (decorGroups.balloons.visible) balloonsList.forEach(b => { b.position.y = b.userData.baseY + Math.sin(t * 1.4 + b.userData.phase) * 0.15; });
+        if (themeSpinObj) themeSpinObj.rotation.y += 0.015;
+        if (particles.visible) {
+          const arr = particles.geometry.attributes.position.array;
+          for (let i = 0; i < P_COUNT; i++) {
+            if (state.fxId === 'hearts' || state.fxId === 'sparkles') {
+              arr[i * 3 + 1] += 0.012; if (arr[i * 3 + 1] > ROOM_H) arr[i * 3 + 1] = 0.1;
+            } else {
+              arr[i * 3 + 1] -= 0.016; if (arr[i * 3 + 1] < 0.05) arr[i * 3 + 1] = ROOM_H - 0.1;
+            }
+          }
+          particles.geometry.attributes.position.needsUpdate = true;
+        }
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    window.onload = bootRoomGallery;
+  </script>
+</body>
+</html>

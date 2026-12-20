@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101010">
+<title>NOIR MEN | Men's Fashion</title>
+<style>
+:root{--bg:#101010;--panel:#191919;--gold:#d6b36a;--white:#f7f4ed;--muted:#aaa;--line:#383027;--header:#101010ed;--input:#202020;--soft:#ddd;--shade:rgba(0,0,0,.55);--err:#ff8a8a;--ok:#9fdc9f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--white);font-family:Arial,Helvetica,sans-serif}
+body.modal-open{overflow:hidden}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.hidden{display:none!important}
+
+header{position:sticky;top:0;z-index:5;background:var(--header);border-bottom:1px solid var(--line);padding:15px 5%;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-family:Georgia,serif;letter-spacing:3px;font-size:22px;color:var(--gold);font-weight:bold}
+.brand small{display:block;font:9px Arial;letter-spacing:4px;color:var(--soft);margin-top:4px}
+.head-links{display:flex;gap:14px;align-items:center}
+header a{color:var(--white);text-decoration:none;font-size:13px;white-space:nowrap}
+
+.hero{min-height:300px;padding:65px 7%;display:flex;align-items:center;background:linear-gradient(90deg,#090909 10%,#090909c9 48%,#09090920),url('https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1800&q=85') center 35%/cover}
+.hero div{max-width:510px}
+.eyebrow{color:var(--gold);letter-spacing:3px;font-size:11px}
+.hero h1{font:clamp(38px,7vw,68px) Georgia,serif;line-height:1.02;margin:14px 0}
+.hero p{color:#ddd;line-height:1.6}
+
+.gold-btn{background:var(--gold);color:#111;border:0;padding:12px 19px;font-weight:bold;letter-spacing:.5px}
+.ghost-btn{background:transparent;color:var(--gold);border:1px solid var(--gold);padding:11px 16px;font-weight:bold;letter-spacing:.5px}
+.small-btn{background:transparent;color:var(--white);border:1px solid var(--line);padding:7px 10px;font-size:12px}
+.small-btn:hover:not(:disabled){border-color:var(--gold);color:var(--gold)}
+
+.wrap{max-width:1180px;margin:auto;padding:35px 5%}
+#collection{scroll-margin-top:80px}
+.section-head{margin-bottom:22px}
+.section-head h2{font:30px Georgia,serif;margin:5px 0}
+.muted{color:var(--muted);font-size:13px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 24px}
+.toolbar input,.toolbar select{background:var(--input);border:1px solid var(--line);color:var(--white);padding:11px;border-radius:2px;min-width:0}
+.toolbar input{flex:1;min-width:180px}
+.categories{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+.chip{background:transparent;color:var(--soft);border:1px solid var(--line);padding:9px 13px;font-size:12px}
+.chip.active,.chip:hover{background:var(--gold);color:#111;border-color:var(--gold)}
+#shopState{margin:0 0 16px;min-height:1em}
+
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:17px}
+.card{background:var(--panel);border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+.photo{width:100%;aspect-ratio:4/5;object-fit:cover;background:#252525;display:block}
+.card-info{padding:13px;display:flex;flex-direction:column;flex:1}
+.card h3{font-size:15px;margin:0 0 8px}
+.price{color:var(--gold);font-weight:bold}
+.old{color:var(--muted);text-decoration:line-through;font-size:12px;margin-left:7px}
+.stockline{font-size:11px;color:var(--muted);margin:8px 0}
+.card button{width:100%;margin-top:auto}
+.badge{display:inline-block;font-size:10px;color:#111;background:var(--gold);padding:5px 7px;margin-bottom:8px;letter-spacing:1px;align-self:flex-start}
+
+footer{border-top:1px solid var(--line);text-align:center;padding:30px 15px;color:var(--muted);font-size:13px;line-height:1.8}
+footer a{color:var(--gold)}
+
+.music-btn{position:fixed;right:16px;bottom:16px;z-index:6;background:var(--gold);color:#111;border:0;padding:11px 15px;font-weight:bold;font-size:12px;letter-spacing:.5px;box-shadow:0 4px 14px #0006}
+
+.modal{display:none;position:fixed;inset:0;background:#000c;z-index:10;align-items:center;justify-content:center;padding:15px;overflow:auto}
+.modal.show{display:flex}
+.dialog{background:var(--panel);border:1px solid var(--gold);max-width:760px;width:100%;max-height:92vh;overflow:auto;display:grid;grid-template-columns:1fr 1fr}
+.gallery{display:flex;flex-direction:column;background:#252525}
+.gallery img.main{width:100%;aspect-ratio:4/5;height:auto;object-fit:cover;display:block}
+.thumbs{display:flex;gap:6px;padding:8px;overflow-x:auto;background:#1c1c1c}
+.thumbs:empty{display:none}
+.thumbs img{width:50px;height:62px;object-fit:cover;border:2px solid transparent;cursor:pointer;flex:0 0 auto;background:#252525}
+.thumbs img.on{border-color:var(--gold)}
+.details{padding:24px;position:relative}
+.details h2{font:27px Georgia,serif;margin:8px 0}
+.details label{display:block;color:var(--muted);font-size:12px;margin:17px 0 7px}
+.details select{width:100%;background:var(--input);border:1px solid var(--line);color:var(--white);padding:11px}
+.availability{font-size:13px;color:var(--gold);margin-top:10px;min-height:1em}
+.close{position:absolute;top:8px;right:10px;background:none;border:0;color:var(--white);font-size:26px;line-height:1}
+
+.panel-modal{background:var(--panel);border:1px solid var(--gold);max-width:720px;width:100%;max-height:92vh;overflow:auto;padding:22px;position:relative}
+.panel-modal h3{font:23px Georgia,serif;color:var(--gold);margin:0 0 8px}
+.panel-modal .close{top:10px;right:12px}
+.form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px 14px;margin-top:14px}
+.form-grid label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+.form-grid input,.form-grid select{background:var(--input);border:1px solid var(--line);color:var(--white);padding:10px;border-radius:2px;width:100%}
+.wide{grid-column:1/-1}
+.stock-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.stock-grid label{text-align:center}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.row input{flex:1;min-width:160px;background:var(--input);border:1px solid var(--line);color:var(--white);padding:10px}
+.admin-note{font-size:12px;color:var(--muted);line-height:1.5}
+.status{font-size:12px;min-height:1.2em;margin-top:8px}
+.status.err{color:var(--err)}
+.status.ok{color:var(--ok)}
+
+.owner-bar{background:var(--panel);border-top:1px solid var(--gold);border-bottom:1px solid var(--line);padding:12px 5%;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.owner-bar strong{color:var(--gold);letter-spacing:1px}
+.list-row{display:grid;grid-template-columns:56px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.list-row img{width:56px;height:70px;object-fit:cover;background:#252525}
+.list-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+
+.photo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.ph{background:#1c1c1c;border:1px solid #2e2e2e;padding:6px;display:flex;flex-direction:column;gap:6px}
+.ph-wrap{position:relative}
+.ph img{width:100%;aspect-ratio:4/5;object-fit:cover;background:#252525;display:block}
+.main-tag{position:absolute;left:4px;top:4px;background:var(--gold);color:#111;font-size:10px;font-weight:bold;padding:3px 6px;letter-spacing:1px}
+.ph-actions{display:flex;gap:4px}
+.ph-actions .small-btn{flex:1;padding:6px 0;text-align:center}
+.file-btn{flex:1;min-width:150px;display:block;background:transparent;border:1px dashed var(--gold);color:var(--gold);padding:12px;text-align:center;cursor:pointer;font-size:13px;font-weight:bold}
+.file-btn.disabled{opacity:.4;cursor:not-allowed;pointer-events:none}
+.file-btn input{display:none}
+.add-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+
+@media(max-width:1000px){.grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:850px){
+  .grid{grid-template-columns:repeat(2,1fr)}
+  .dialog{grid-template-columns:1fr}
+  .hero{min-height:260px}
+}
+@media(max-width:560px){
+  .form-grid{grid-template-columns:1fr}
+  .stock-grid{grid-template-columns:repeat(3,1fr)}
+  .photo-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:420px){
+  .grid{gap:10px}
+  .card-info{padding:10px}
+  .card h3{font-size:13px}
+  .wrap{padding:28px 4%}
+  .section-head h2{font-size:25px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><span id="brandName">NOIR MEN</span><small>CONTEMPORARY MENSWEAR</small></div>
+  <div class="head-links">
+    <a href="#collection">SHOP ↓</a>
+  </div>
+</header>
+
+<section class="hero">
+  <div>
+    <span class="eyebrow">NEW SEASON • NEW LOOK</span>
+    <h1>Dress Sharp.<br>Live Bold.</h1>
+    <p>Discover everyday essentials and statement styles, selected for the modern man.</p>
+    <button class="gold-btn" id="exploreBtn">EXPLORE COLLECTION</button>
+  </div>
+</section>
+
+<div class="owner-bar hidden" id="ownerBar">
+  <strong>OWNER MODE</strong>
+  <div class="row" style="margin:0">
+    <button class="gold-btn" id="addProductBtn">+ ADD PRODUCT</button>
+    <button class="ghost-btn" id="settingsBtn">SHOP SETTINGS</button>
+    <button class="small-btn" id="logoutBtn">LOG OUT</button>
+  </div>
+</div>
+
+<main class="wrap" id="collection">
+  <div class="section-head">
+    <span class="eyebrow">THE COLLECTION</span>
+    <h2>Men's Wear</h2>
+    <div class="muted">Find your fit. Choose your style.</div>
+  </div>
+
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Search shirts, jeans, T-shirts..." aria-label="Search products">
+    <select id="sort" aria-label="Sort products">
+      <option value="featured">Featured</option>
+      <option value="low">Price: low to high</option>
+      <option value="high">Price: high to low</option>
+    </select>
+  </div>
+
+  <div class="categories" id="categories"></div>
+  <div id="shopState">Loading shop…</div>
+  <div class="grid" id="products"></div>
+</main>
+
+<footer>
+  <div class="brand" id="footerBrand">NOIR MEN</div>
+  <div id="contactText">Your style destination.</div>
+  <div>Visit our store • Contact us on WhatsApp</div>
+  <div style="margin-top:10px"><a href="#" id="ownerLoginBtn">Owner login</a></div>
+</footer>
+
+<button class="music-btn hidden" id="musicBtn" type="button">♪ PLAY MUSIC</button>
+
+<!-- Product details -->
+<div class="modal" id="productModal" role="dialog" aria-modal="true" aria-labelledby="modalName">
+  <div class="dialog">
+    <div class="gallery">
+      <img class="main" id="modalImage" alt="">
+      <div class="thumbs" id="modalThumbs"></div>
+    </div>
+    <div class="details">
+      <button class="close" id="closeBtn" aria-label="Close">×</button>
+      <span class="eyebrow">PRODUCT DETAILS</span>
+      <h2 id="modalName"></h2>
+      <div class="price" id="modalPrice"></div>
+      <label for="sizeSelect">SELECT SIZE</label>
+      <select id="sizeSelect"></select>
+      <label for="colorSelect">SELECT COLOUR</label>
+      <select id="colorSelect"></select>
+      <div class="availability" id="availability"></div>
+      <button class="gold-btn" id="orderBtn" style="width:100%;margin-top:20px">ORDER ON WHATSAPP</button>
+      <p class="admin-note">Your order request will be sent to the shop. The shop will confirm stock and order details.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Owner login -->
+<div class="modal" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <div class="panel-modal" style="max-width:420px">
+    <button class="close" data-close="loginModal" aria-label="Close">×</button>
+    <h3 id="loginTitle">Owner login</h3>
+    <p class="admin-note">Only the shop owner can sign in to change products, photos, prices, and stock.</p>
+    <div class="form-grid">
+      <label class="wide">Email <input id="loginEmail" type="email" autocomplete="username"></label>
+      <label class="wide">Password <input id="loginPassword" type="password" autocomplete="current-password"></label>
+      <div class="wide row"><button class="gold-btn" id="loginBtn">SIGN IN</button></div>
+    </div>
+    <div class="status" id="loginStatus"></div>
+  </div>
+</div>
+
+<!-- Add / edit product -->
+<div class="modal" id="editorModal" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
+  <div class="panel-modal">
+    <button class="close" data-close="editorModal" aria-label="Close">×</button>
+    <h3 id="editorTitle">Add product</h3>
+    <p class="admin-note">Add 1 to 6 photos. The first photo is the main one. Photos are resized automatically to keep the shop fast.</p>
+    <div class="photo-grid" id="photoGrid"></div>
+    <div class="add-row">
+      <label class="file-btn" id="cameraBtn">📷 TAKE PHOTO<input type="file" id="cameraInput" accept="image/*" capture="environment"></label>
+      <label class="file-btn" id="galleryBtn">🖼 CHOOSE FROM GALLERY<input type="file" id="galleryInput" accept="image/*" multiple></label>
+    </div>
+    <p class="muted" id="photoCount" style="margin:8px 0 0"></p>
+
+    <div class="form-grid">
+      <label>Product name <input id="pName" placeholder="e.g. Navy Linen Shirt"></label>
+      <label>Category <input id="pCategory" list="catList" placeholder="e.g. Shirts"></label>
+      <datalist id="catList"></datalist>
+      <label>Tag
+        <select id="pTag">
+          <option value="">No tag</option>
+          <option>NEW</option><option>BEST SELLER</option><option>POPULAR</option><option>LIMITED</option><option>FESTIVE</option>
+        </select>
+      </label>
+      <label>Colours (comma separated) <input id="pColors" placeholder="e.g. Navy, White"></label>
+      <label>Price ₹ <input id="pPrice" type="number" min="0" step="1"></label>
+      <label>Old price ₹ (optional) <input id="pOld" type="number" min="0" step="1"></label>
+      <div class="wide">
+        <span class="admin-note">Stock per size (quantity left)</span>
+        <div class="stock-grid" style="margin-top:8px">
+          <label>S <input id="pS" type="number" min="0" step="1"></label>
+          <label>M <input id="pM" type="number" min="0" step="1"></label>
+          <label>L <input id="pL" type="number" min="0" step="1"></label>
+          <label>XL <input id="pXL" type="number" min="0" step="1"></label>
+          <label>XXL <input id="pXXL" type="number" min="0" step="1"></label>
+        </div>
+      </div>
+      <div class="wide row">
+        <button class="gold-btn" id="saveProductBtn">SAVE PRODUCT</button>
+        <button class="ghost-btn" id="deleteProductBtn">DELETE PRODUCT</button>
+      </div>
+    </div>
+    <div class="status" id="productStatus"></div>
+  </div>
+</div>
+
+<!-- Shop settings -->
+<div class="modal" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="panel-modal">
+    <button class="close" data-close="settingsModal" aria-label="Close">×</button>
+    <h3 id="settingsTitle">Shop settings</h3>
+    <div class="form-grid">
+      <label>Shop name <input id="sName"></label>
+      <label>WhatsApp number (country code + number) <input id="sWhatsapp" placeholder="919876543210"></label>
+      <label>Theme
+        <select id="sTheme">
+          <option value="noir">Noir (black and gold)</option>
+          <option value="midnight">Midnight (navy)</option>
+          <option value="forest">Forest (deep green)</option>
+          <option value="charcoal">Charcoal (grey)</option>
+          <option value="ivory">Ivory (light)</option>
+          <option value="transparent">Transparent (glass)</option>
+          <option value="studio">Studio grey</option>
+          <option value="sand">Warm sand</option>
+          <option value="terracotta">Terracotta clay</option>
+        </select>
+      </label>
+      <label>Accent colour <input type="color" id="sAccent" value="#d6b36a"></label>
+      <div class="wide"><button class="small-btn" id="accentResetBtn">USE THEME'S ACCENT COLOUR</button></div>
+      <label class="wide">Panel transparency: <b id="sTranspVal">0%</b>
+        <input type="range" id="sTransp" min="0" max="70" step="5" value="0">
+      </label>
+      <div class="wide add-row">
+        <label class="file-btn" id="bgBtn">🖼 UPLOAD BACKGROUND IMAGE<input type="file" id="bgInput" accept="image/*"></label>
+        <button class="small-btn" id="bgRemoveBtn">REMOVE BACKGROUND</button>
+      </div>
+      <label>Music link (https MP3) <input id="sMusicUrl" placeholder="https://.../music.mp3"></label>
+      <label>Song name (optional) <input id="sMusicTitle"></label>
+      <div class="wide row"><button class="gold-btn" id="saveSettingsBtn">SAVE SETTINGS</button></div>
+    </div>
+    <div class="status" id="settingsStatus"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ========== CONFIGURATION: paste your values here ========== */
+const SUPABASE_URL = "https://YOUR-PROJECT-ID.supabase.co";
+const SUPABASE_ANON_KEY = "YOUR-ANON-PUBLIC-KEY";
+const OWNER_EMAIL = "owner@example.com"; // must match the email in supabase-setup.sql
+/* =========================================================== */
+
+const SIZES = ["S", "M", "L", "XL", "XXL"];
+const STOCK_IDS = {S:"pS", M:"pM", L:"pL", XL:"pXL", XXL:"pXXL"};
+const MAX_PHOTOS = 6;
+const BUCKET = "shop-photos";
+const PLACEHOLDER = "https://placehold.co/600x750/222/d6b36a?text=Menswear";
+
+const THEMES = {
+  noir:     {bg:"#101010", panel:"#191919", gold:"#d6b36a", white:"#f7f4ed", muted:"#aaaaaa", line:"#383027", input:"#202020", soft:"#dddddd", shade:"rgba(0,0,0,.55)"},
+  midnight: {bg:"#0b1020", panel:"#141b30", gold:"#c9a85c", white:"#f4f1ea", muted:"#9aa3bd", line:"#27314f", input:"#1a2340", soft:"#d5dbea", shade:"rgba(4,8,20,.6)"},
+  forest:   {bg:"#0d1a14", panel:"#15241c", gold:"#d4b87a", white:"#f3f1ea", muted:"#a6b5aa", line:"#2a3d32", input:"#1b2e24", soft:"#d8e0d9", shade:"rgba(3,10,6,.6)"},
+  charcoal: {bg:"#1c1c1e", panel:"#26262a", gold:"#e0c28a", white:"#f5f5f5", muted:"#b0b0b5", line:"#3a3a40", input:"#303036", soft:"#dddddd", shade:"rgba(0,0,0,.5)"},
+  ivory:    {bg:"#f7f3ea", panel:"#ffffff", gold:"#9a7434", white:"#1d1b18", muted:"#6b655b", line:"#e2d9c6", input:"#fbf8f2", soft:"#3a362f", shade:"rgba(255,255,255,.7)"},
+  transparent: {bg:"#0a0a0a", panel:"#000000", panelAlpha:0.35, gold:"#e6c98f", white:"#ffffff", muted:"#cfcfcf", line:"#ffffff40", input:"#000000", soft:"#eeeeee", shade:"rgba(0,0,0,.3)"},
+  studio:   {bg:"#2b2d31", panel:"#3a3d43", gold:"#c9ced6", white:"#f2f3f5", muted:"#a9adb5", line:"#4a4e56", input:"#44484f", soft:"#dfe2e7", shade:"rgba(20,21,24,.6)"},
+  sand:     {bg:"#f3e9d7", panel:"#fbf5ea", gold:"#a8733a", white:"#2e2318", muted:"#7a6a55", line:"#ddcdb0", input:"#fffaf1", soft:"#4a3b28", shade:"rgba(255,248,236,.7)"},
+  terracotta: {bg:"#2a1a14", panel:"#3a241b", gold:"#e07a5f", white:"#f7ebe2", muted:"#c9ab98", line:"#5a3a2d", input:"#462d22", soft:"#f0ddd0", shade:"rgba(30,12,6,.55)"}
+};
+
+const DEFAULT_SHOP = {name:"NOIR MEN", whatsapp:"", theme:"noir", accent:"", transparency:0, bgImage:"", music:{url:"", title:""}};
+
+const DEFAULT_PRODUCTS = [
+  {id:1, name:"Classic Oxford Shirt", category:"Shirts", price:799, oldPrice:999, tag:"BEST SELLER", images:["https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=800&q=85"], colors:["White","Black","Sky Blue"], stock:{S:5,M:8,L:3,XL:2,XXL:0}},
+  {id:2, name:"Premium Black T-Shirt", category:"T-Shirts", price:499, oldPrice:699, tag:"NEW", images:["https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=800&q=85"], colors:["Black","White","Olive"], stock:{S:4,M:6,L:5,XL:2,XXL:1}},
+  {id:3, name:"Slim Fit Denim Jeans", category:"Jeans", price:1199, oldPrice:1499, tag:"POPULAR", images:["https://images.unsplash.com/photo-1542272604-787c3835535d?auto=format&fit=crop&w=800&q=85"], colors:["Dark Blue","Black"], stock:{S:0,M:3,L:4,XL:2,XXL:1}},
+  {id:4, name:"Classic Formal Trouser", category:"Trousers", price:999, oldPrice:1299, tag:"", images:["https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?auto=format&fit=crop&w=800&q=85"], colors:["Black","Charcoal","Navy"], stock:{S:2,M:5,L:3,XL:2,XXL:0}},
+  {id:5, name:"Casual Checked Shirt", category:"Shirts", price:899, oldPrice:1099, tag:"NEW", images:["https://images.unsplash.com/photo-1603252109303-2751441dd157?auto=format&fit=crop&w=800&q=85"], colors:["Blue Check","Red Check"], stock:{S:3,M:4,L:4,XL:1,XXL:0}},
+  {id:6, name:"Everyday Polo T-Shirt", category:"T-Shirts", price:649, oldPrice:799, tag:"", images:["https://images.unsplash.com/photo-1586363104862-3a5e2ab60d99?auto=format&fit=crop&w=800&q=85"], colors:["Navy","White","Maroon"], stock:{S:5,M:5,L:3,XL:2,XXL:1}},
+  {id:7, name:"Lightweight Jacket", category:"Jackets", price:1599, oldPrice:1999, tag:"LIMITED", images:["https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=800&q=85"], colors:["Black","Brown"], stock:{S:1,M:2,L:2,XL:1,XXL:0}},
+  {id:8, name:"Textured Ethnic Kurta", category:"Ethnic Wear", price:1099, oldPrice:1399, tag:"FESTIVE", images:["https://images.unsplash.com/photo-1617137968427-85924c800a22?auto=format&fit=crop&w=800&q=85"], colors:["Cream","Black"], stock:{S:2,M:3,L:3,XL:1,XXL:0}}
+];
+
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const money = n => "₹" + Number(n).toLocaleString("en-IN");
+const imgFallback = () => `onerror="this.onerror=null;this.src='${PLACEHOLDER}'"`;
+const totalStock = p => SIZES.reduce((s, z) => s + (Number(p.stock?.[z]) || 0), 0);
+const getImages = p => (Array.isArray(p.images) && p.images.length ? p.images : [PLACEHOLDER]);
+
+function showStatus(el, msg, isError){
+  el.textContent = msg;
+  el.className = "status " + (msg ? (isError ? "err" : "ok") : "");
+}
+
+let sb = null;
+let session = null;
+let owner = false;
+let products = [];
+let shop = {...DEFAULT_SHOP, music: {...DEFAULT_SHOP.music}};
+let loaded = false;
+let activeCategory = "All";
+let selectedId = null;
+let galleryImages = [];
+let editingId = null;
+let editorPhotos = []; // {url} for saved photos, {blob, preview} for new ones
+let saving = false;
+
+/* ---------- Data ---------- */
+async function loadData(){
+  try{
+    const [p, s] = await Promise.all([
+      sb.from("products").select("data"),
+      sb.from("shop").select("data").eq("id", 1).maybeSingle()
+    ]);
+    if(p.error) throw p.error;
+    products = (p.data || []).map(r => r.data).filter(x => x && typeof x.id === "number");
+    if(!s.error && s.data && s.data.data) shop = {...DEFAULT_SHOP, ...s.data.data, music: {...DEFAULT_SHOP.music, ...(s.data.data.music || {})}};
+    loaded = true;
+    $("shopState").textContent = "";
+    applyShop();
+    renderAll();
+  }catch(e){
+    $("shopState").textContent = "The shop could not be loaded. Please refresh the page.";
+  }
+}
+
+function subscribeLive(){
+  sb.channel("shop-live")
+    .on("postgres_changes", {event: "*", schema: "public", table: "products"}, loadData)
+    .on("postgres_changes", {event: "*", schema: "public", table: "shop"}, loadData)
+    .subscribe();
+}
+
+async function uploadBlob(blob, folder){
+  const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const {error} = await sb.storage.from(BUCKET).upload(path, blob, {contentType: "image/jpeg", upsert: false});
+  if(error) throw error;
+  return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+function resizeFile(file, maxSide = 800, quality = 0.8){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => b ? resolve(b) : reject(new Error("resize")), "image/jpeg", quality);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("unreadable")); };
+    img.src = url;
+  });
+}
+
+/* ---------- Theme and music ---------- */
+function withAlpha(hex, a){
+  const h = hex.replace("#", "");
+  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${Math.min(1, Math.max(0, a)).toFixed(2)})`;
+}
+
+function applyShop(){
+  const name = (shop.name || "NOIR MEN").toUpperCase();
+  $("brandName").textContent = name;
+  $("footerBrand").textContent = name;
+  $("contactText").textContent = shop.whatsapp ? "WhatsApp: +" + shop.whatsapp : "Your style destination.";
+  document.title = (shop.name || "NOIR MEN") + " | Men's Fashion";
+
+  const t = THEMES[shop.theme] || THEMES.noir;
+  const a = (t.panelAlpha ?? 1) * (1 - (Number(shop.transparency) || 0) / 100);
+  const s = document.documentElement.style;
+  s.setProperty("--bg", t.bg);
+  s.setProperty("--panel", withAlpha(t.panel, a));
+  s.setProperty("--gold", shop.accent || t.gold);
+  s.setProperty("--white", t.white);
+  s.setProperty("--muted", t.muted);
+  s.setProperty("--line", t.line);
+  s.setProperty("--header", withAlpha(t.bg, Math.max(a, 0.6)));
+  s.setProperty("--input", withAlpha(t.input, a));
+  s.setProperty("--soft", t.soft);
+  s.setProperty("--shade", t.shade);
+  document.body.style.backgroundImage = shop.bgImage ? `linear-gradient(${t.shade}, ${t.shade}), url("${shop.bgImage}")` : "";
+  document.body.style.backgroundSize = "cover";
+  document.body.style.backgroundPosition = "center";
+  document.body.style.backgroundAttachment = "fixed";
+
+  const m = shop.music || {};
+  const btn = $("musicBtn");
+  if(!m.url){
+    btn.classList.add("hidden");
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.dataset.src = "";
+  }else{
+    btn.classList.remove("hidden");
+    if(audio.dataset.src !== m.url){
+      audio.pause();
+      audio.src = m.url;
+      audio.dataset.src = m.url;
+    }
+    btn.title = m.title || "Background music";
+    updateMusicLabel();
+  }
+}
+
+const audio = new Audio();
+audio.loop = true;
+function updateMusicLabel(){ $("musicBtn").textContent = audio.paused ? "♪ PLAY MUSIC" : "❚❚ PAUSE MUSIC"; }
+$("musicBtn").addEventListener("click", () => {
+  if(audio.paused){
+    audio.play().then(updateMusicLabel).catch(() => { $("musicBtn").textContent = "Music could not play"; });
+  }else{
+    audio.pause();
+    updateMusicLabel();
+  }
+});
+audio.addEventListener("play", updateMusicLabel);
+audio.addEventListener("pause", updateMusicLabel);
+
+/* ---------- Storefront ---------- */
+function getCategories(){ return [...new Set(products.map(p => p.category))]; }
+
+function renderCategories(){
+  const cats = ["All", ...getCategories()];
+  if(!cats.includes(activeCategory)) activeCategory = "All";
+  $("categories").innerHTML = cats.map(c =>
+    `<button class="chip ${activeCategory === c ? "active" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`
+  ).join("");
+}
+
+function cardHTML(p){
+  const total = totalStock(p);
+  const showOld = p.oldPrice > p.price;
+  return `<article class="card">
+    <img class="photo" src="${esc(getImages(p)[0])}" alt="${esc(p.name)}" loading="lazy" ${imgFallback()}>
+    <div class="card-info">
+      ${p.tag ? `<span class="badge">${esc(p.tag)}</span>` : ""}
+      <h3>${esc(p.name)}</h3>
+      <div><span class="price">${money(p.price)}</span>${showOld ? `<span class="old">${money(p.oldPrice)}</span>` : ""}</div>
+      <div class="stockline">${total === 0 ? "Currently unavailable" : `${total} pieces available`}</div>
+      <button class="gold-btn" data-view="${p.id}">VIEW PRODUCT</button>
+      ${owner ? `<button class="small-btn" data-edit="${p.id}" style="width:100%;margin-top:6px">EDIT PRODUCT</button>` : ""}
+    </div>
+  </article>`;
+}
+
+function renderProducts(){
+  if(!loaded) return;
+  if(!products.length){
+    $("products").innerHTML = '<p class="muted">The shop has no products yet. Please check back soon.</p>';
+    return;
+  }
+  const q = $("search").value.trim().toLowerCase();
+  const sort = $("sort").value;
+  let list = products.filter(p =>
+    (activeCategory === "All" || p.category === activeCategory) &&
+    (p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q))
+  );
+  if(sort === "low") list.sort((a, b) => a.price - b.price);
+  else if(sort === "high") list.sort((a, b) => b.price - a.price);
+  else list.sort((a, b) => a.id - b.id);
+  $("products").innerHTML = list.length ? list.map(cardHTML).join("") : '<p class="muted">No products found.</p>';
+}
+
+/* ---------- Product details ---------- */
+const isModalOpen = () => $("productModal").classList.contains("show");
+
+function showGalleryImage(i){
+  if(!galleryImages[i]) return;
+  $("modalImage").src = galleryImages[i];
+  [...$("modalThumbs").children].forEach((t, k) => t.classList.toggle("on", k === i));
+}
+
+function openProduct(id){
+  const p = products.find(x => x.id === id);
+  if(!p) return;
+  selectedId = id;
+  galleryImages = getImages(p);
+  $("modalImage").alt = p.name;
+  $("modalThumbs").innerHTML = galleryImages.length > 1
+    ? galleryImages.map((src, i) => `<img src="${esc(src)}" alt="${esc(p.name)} photo ${i + 1}" data-idx="${i}" ${imgFallback()}>`).join("")
+    : "";
+  $("modalName").textContent = p.name;
+  $("modalPrice").textContent = money(p.price);
+  $("sizeSelect").innerHTML = SIZES.map(s => {
+    const q = Number(p.stock?.[s]) || 0;
+    return `<option value="${s}" ${q <= 0 ? "disabled" : ""}>${s} – ${q > 0 ? q + " left" : "Out of stock"}</option>`;
+  }).join("");
+  $("sizeSelect").value = SIZES.find(s => (Number(p.stock?.[s]) || 0) > 0) || SIZES[0];
+  $("colorSelect").innerHTML = (p.colors || []).map(c => `<option>${esc(c)}</option>`).join("");
+  showGalleryImage(0);
+  $("productModal").classList.add("show");
+  document.body.classList.add("modal-open");
+  updateAvailability();
+}
+
+function updateAvailability(){
+  const p = products.find(x => x.id === selectedId);
+  if(!p) return;
+  const q = Number(p.stock?.[$("sizeSelect").value]) || 0;
+  $("availability").textContent = q === 0 ? "Out of stock" : q <= 3 ? `Only ${q} left!` : `${q} pieces available`;
+  $("orderBtn").disabled = q === 0;
+}
+
+function closeModal(id){
+  $(id).classList.remove("show");
+  if(!document.querySelector(".modal.show")) document.body.classList.remove("modal-open");
+}
+
+function orderWhatsApp(){
+  const p = products.find(x => x.id === selectedId);
+  if(!p) return;
+  const size = $("sizeSelect").value;
+  const color = $("colorSelect").value;
+  if((Number(p.stock?.[size]) || 0) === 0) return;
+  const number = (shop.whatsapp || "").replace(/\D/g, "");
+  if(!number){
+    alert("The shop's WhatsApp number has not been set up yet.");
+    return;
+  }
+  const msg = `Hello ${shop.name}, I would like to order:\nProduct: ${p.name}\nPrice: ${money(p.price)}\nSize: ${size}\nColour: ${color}\nPlease confirm availability.`;
+  window.open(`https://wa.me/${number}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+}
+
+/* ---------- Owner: sign in ---------- */
+function setSession(s){
+  session = s;
+  owner = !!(s && s.user && s.user.email === OWNER_EMAIL);
+  $("ownerBar").classList.toggle("hidden", !owner);
+  $("ownerLoginBtn").classList.toggle("hidden", owner);
+  renderAll();
+}
+
+async function login(){
+  const email = $("loginEmail").value.trim();
+  const password = $("loginPassword").value;
+  if(!email || !password) return showStatus($("loginStatus"), "Enter your email and password.", true);
+  const {data, error} = await sb.auth.signInWithPassword({email, password});
+  if(error) return showStatus($("loginStatus"), "Sign-in failed. Check the email and password.", true);
+  if(data.user.email !== OWNER_EMAIL){
+    await sb.auth.signOut();
+    return showStatus($("loginStatus"), "This account is not the shop owner.", true);
+  }
+  $("loginPassword").value = "";
+  closeModal("loginModal");
+  showStatus($("loginStatus"), "", false);
+}
+
+/* ---------- Owner: products ---------- */
+function renderAll(){
+  renderCategories();
+  renderProducts();
+}
+
+function renderPhotoEditor(){
+  const full = editorPhotos.length >= MAX_PHOTOS;
+  $("photoCount").textContent = `${editorPhotos.length} of ${MAX_PHOTOS} photos`;
+  $("photoGrid").innerHTML = editorPhotos.map((ph, i) => {
+    const src = ph.url || ph.preview;
+    return `<div class="ph">
+      <div class="ph-wrap">
+        <img src="${esc(src)}" alt="Photo ${i + 1}" ${imgFallback()}>
+        ${i === 0 ? '<span class="main-tag">MAIN</span>' : ""}
+      </div>
+      <div class="ph-actions">
+        <button class="small-btn" data-mv="${i}" data-dir="-1" ${i === 0 ? "disabled" : ""} aria-label="Move left">◀</button>
+        <button class="small-btn" data-mv="${i}" data-dir="1" ${i === editorPhotos.length - 1 ? "disabled" : ""} aria-label="Move right">▶</button>
+        <button class="small-btn" data-rm="${i}" aria-label="Remove photo">✕</button>
+      </div>
+    </div>`;
+  }).join("") || '<p class="muted" style="grid-column:1/-1">No photos yet.</p>';
+  $("cameraBtn").classList.toggle("disabled", full);
+  $("galleryBtn").classList.toggle("disabled", full);
+  $("cameraInput").disabled = full;
+  $("galleryInput").disabled = full;
+}
+
+function openEditor(id){
+  const p = id === null ? null : products.find(x => x.id === id);
+  editingId = id;
+  editorPhotos = p ? getImages(p).map(url => ({url})) : [];
+  $("editorTitle").textContent = p ? "Edit: " + p.name : "Add product";
+  $("catList").innerHTML = getCategories().map(c => `<option value="${esc(c)}"></option>`).join("");
+  $("pName").value = p ? p.name : "";
+  $("pCategory").value = p ? p.category : (activeCategory !== "All" ? activeCategory : "");
+  $("pTag").value = p ? (p.tag || "") : "";
+  $("pColors").value = p ? (p.colors || []).join(", ") : "";
+  $("pPrice").value = p ? p.price : "";
+  $("pOld").value = p && p.oldPrice ? p.oldPrice : "";
+  SIZES.forEach(s => { $(STOCK_IDS[s]).value = p ? (Number(p.stock?.[s]) || 0) : ""; });
+  $("deleteProductBtn").classList.toggle("hidden", !p);
+  $("cameraInput").value = "";
+  $("galleryInput").value = "";
+  showStatus($("productStatus"), "", false);
+  renderPhotoEditor();
+  $("editorModal").classList.add("show");
+  document.body.classList.add("modal-open");
+}
+
+async function addPhotoFiles(fileList){
+  const room = MAX_PHOTOS - editorPhotos.length;
+  const files = [...fileList].slice(0, Math.max(0, room));
+  if(!files.length){
+    return showStatus($("productStatus"), `You already have ${MAX_PHOTOS} photos.`, true);
+  }
+  showStatus($("productStatus"), "Preparing photos…", false);
+  let failed = 0;
+  for(const f of files){
+    try{
+      const blob = await resizeFile(f);
+      editorPhotos.push({blob, preview: URL.createObjectURL(blob)});
+    }catch(e){ failed++; }
+  }
+  renderPhotoEditor();
+  showStatus($("productStatus"), failed ? `${failed} file(s) could not be read. Use JPG, PNG or WebP.` : "", failed > 0);
+}
+
+async function saveProduct(){
+  if(saving || !owner) return;
+  const err = msg => showStatus($("productStatus"), msg, true);
+  const name = $("pName").value.trim();
+  if(!name) return err("Enter a product name.");
+  if(!editorPhotos.length) return err("Add at least one photo.");
+  const category = $("pCategory").value.trim();
+  if(!category) return err("Enter a category.");
+  const priceRaw = $("pPrice").value.trim();
+  if(priceRaw === "" || Number(priceRaw) < 0 || !Number.isFinite(Number(priceRaw))) return err("Enter a valid price.");
+  const oldRaw = $("pOld").value.trim();
+  if(oldRaw !== "" && (Number(oldRaw) < 0 || !Number.isFinite(Number(oldRaw)))) return err("Enter a valid old price, or leave it empty.");
+  const stock = {};
+  for(const s of SIZES){
+    const raw = $(STOCK_IDS[s]).value.trim();
+    if(raw !== "" && !/^\d+$/.test(raw)) return err(`Stock for ${s} must be a whole number, 0 or more.`);
+    stock[s] = raw === "" ? 0 : Number(raw);
+  }
+  const colors = $("pColors").value.split(",").map(c => c.trim()).filter(Boolean);
+
+  saving = true;
+  $("saveProductBtn").disabled = true;
+  showStatus($("productStatus"), "Saving…", false);
+  try{
+    const images = [];
+    for(const ph of editorPhotos){
+      images.push(ph.blob ? await uploadBlob(ph.blob, "products") : ph.url);
+    }
+    const id = editingId === null ? Math.max(0, ...products.map(p => p.id)) + 1 : editingId;
+    const data = {
+      id, name, category,
+      price: Math.round(Number(priceRaw)),
+      oldPrice: oldRaw === "" ? 0 : Math.round(Number(oldRaw)),
+      tag: $("pTag").value,
+      colors: colors.length ? colors : ["Standard"],
+      stock, images
+    };
+    const {error} = await sb.from("products").upsert({id, data});
+    if(error) throw error;
+    closeModal("editorModal");
+    await loadData();
+  }catch(e){
+    err("Could not save. Check your connection and try again.");
+  }finally{
+    saving = false;
+    $("saveProductBtn").disabled = false;
+  }
+}
+
+async function deleteProduct(){
+  const p = products.find(x => x.id === editingId);
+  if(!p || !owner) return;
+  if(!confirm(`Delete "${p.name}"? Visitors will no longer see it.`)) return;
+  const {error} = await sb.from("products").delete().eq("id", p.id);
+  if(error) return showStatus($("productStatus"), "Could not delete. Please try again.", true);
+  closeModal("editorModal");
+  await loadData();
+}
+
+/* ---------- Owner: shop settings ---------- */
+function openSettings(){
+  $("sName").value = shop.name || "";
+  $("sWhatsapp").value = shop.whatsapp || "";
+  $("sTheme").value = shop.theme || "noir";
+  $("sAccent").value = shop.accent || (THEMES[shop.theme] || THEMES.noir).gold;
+  $("sTransp").value = shop.transparency || 0;
+  $("sTranspVal").textContent = (shop.transparency || 0) + "%";
+  $("sMusicUrl").value = shop.music?.url || "";
+  $("sMusicTitle").value = shop.music?.title || "";
+  $("sAccent").dataset.set = shop.accent ? "1" : "0";
+  showStatus($("settingsStatus"), "", false);
+  $("settingsModal").classList.add("show");
+  document.body.classList.add("modal-open");
+}
+
+async function saveSettings(){
+  if(!owner) return;
+  const whatsapp = $("sWhatsapp").value.replace(/\D/g, "");
+  if(whatsapp && (whatsapp.length < 8 || whatsapp.length > 15)){
+    return showStatus($("settingsStatus"), "Enter the WhatsApp number with country code, e.g. 919876543210.", true);
+  }
+  const musicUrl = $("sMusicUrl").value.trim();
+  if(musicUrl && !/^https:\/\/\S+$/i.test(musicUrl)){
+    return showStatus($("settingsStatus"), "The music link must start with https://", true);
+  }
+  const next = {
+    ...shop,
+    name: $("sName").value.trim() || "NOIR MEN",
+    whatsapp,
+    theme: $("sTheme").value,
+    accent: $("sAccent").dataset.set === "1" ? $("sAccent").value : "",
+    transparency: Number($("sTransp").value),
+    music: {url: musicUrl, title: $("sMusicTitle").value.trim()}
+  };
+  const {error} = await sb.from("shop").upsert({id: 1, data: next});
+  if(error) return showStatus($("settingsStatus"), "Could not save. Please try again.", true);
+  showStatus($("settingsStatus"), "Settings saved. Visitors see them now.", false);
+  await loadData();
+}
+
+async function uploadBackground(file){
+  const blob = await resizeFile(file, 1600, 0.8);
+  return uploadBlob(blob, "backgrounds");
+}
+
+/* ---------- Owner: start-up data ---------- */
+async function seedDefaults(){
+  if(!owner || !confirm("Replace the shop with the default products? Current products will be removed.")) return;
+  await sb.from("products").delete().neq("id", 0);
+  const {error} = await sb.from("products").upsert(DEFAULT_PRODUCTS.map(p => ({id: p.id, data: p})));
+  if(error) alert("Could not load the default products. Check the setup steps.");
+  await loadData();
+}
+
+/* ---------- Events ---------- */
+$("categories").addEventListener("click", e => {
+  const b = e.target.closest("[data-cat]");
+  if(!b) return;
+  activeCategory = b.dataset.cat;
+  renderCategories();
+  renderProducts();
+});
+$("products").addEventListener("click", e => {
+  const b = e.target.closest("[data-view]");
+  if(b) openProduct(Number(b.dataset.view));
+  const ed = e.target.closest("[data-edit]");
+  if(ed && owner) openEditor(Number(ed.dataset.edit));
+});
+$("search").addEventListener("input", renderProducts);
+$("sort").addEventListener("change", renderProducts);
+$("exploreBtn").addEventListener("click", () => $("collection").scrollIntoView({behavior: "smooth"}));
+
+$("productModal").addEventListener("click", e => { if(e.target === $("productModal")) closeModal("productModal"); });
+$("closeBtn").addEventListener("click", () => closeModal("productModal"));
+$("modalThumbs").addEventListener("click", e => {
+  const t = e.target.closest("[data-idx]");
+  if(t) showGalleryImage(Number(t.dataset.idx));
+});
+$("modalImage").addEventListener("error", () => { $("modalImage").src = PLACEHOLDER; });
+$("sizeSelect").addEventListener("change", updateAvailability);
+$("orderBtn").addEventListener("click", orderWhatsApp);
+
+document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeModal(b.dataset.close)));
+document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e => { if(e.target === m) closeModal(m.id); }));
+document.addEventListener("keydown", e => {
+  if(e.key !== "Escape") return;
+  document.querySelectorAll(".modal.show").forEach(m => closeModal(m.id));
+});
+
+$("ownerLoginBtn").addEventListener("click", e => {
+  e.preventDefault();
+  $("loginModal").classList.add("show");
+  document.body.classList.add("modal-open");
+});
+$("loginBtn").addEventListener("click", login);
+$("loginPassword").addEventListener("keydown", e => { if(e.key === "Enter") login(); });
+$("logoutBtn").addEventListener("click", () => sb.auth.signOut());
+
+$("addProductBtn").addEventListener("click", () => openEditor(null));
+$("settingsBtn").addEventListener("click", openSettings);
+$("saveProductBtn").addEventListener("click", saveProduct);
+$("deleteProductBtn").addEventListener("click", deleteProduct);
+$("cameraInput").addEventListener("change", e => { addPhotoFiles(e.target.files); e.target.value = ""; });
+$("galleryInput").addEventListener("change", e => { addPhotoFiles(e.target.files); e.target.value = ""; });
+$("photoGrid").addEventListener("click", e => {
+  const rm = e.target.closest("[data-rm]");
+  const mv = e.target.closest("[data-mv]");
+  if(rm){
+    editorPhotos.splice(Number(rm.dataset.rm), 1);
+    renderPhotoEditor();
+  }
+  if(mv){
+    const i = Number(mv.dataset.mv), j = i + Number(mv.dataset.dir);
+    if(j < 0 || j >= editorPhotos.length) return;
+    [editorPhotos[i], editorPhotos[j]] = [editorPhotos[j], editorPhotos[i]];
+    renderPhotoEditor();
+  }
+});
+
+$("saveSettingsBtn").addEventListener("click", saveSettings);
+$("sAccent").addEventListener("input", () => { $("sAccent").dataset.set = "1"; });
+$("accentResetBtn").addEventListener("click", () => {
+  $("sAccent").dataset.set = "0";
+  $("sAccent").value = (THEMES[$("sTheme").value] || THEMES.noir).gold;
+});
+$("sTransp").addEventListener("input", e => { $("sTranspVal").textContent = e.target.value + "%"; });
+$("bgInput").addEventListener("change", async e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if(!f) return;
+  showStatus($("settingsStatus"), "Uploading background…", false);
+  try{
+    const url = await uploadBackground(f);
+    await sb.from("shop").upsert({id: 1, data: {...shop, bgImage: url}});
+    showStatus($("settingsStatus"), "Background saved.", false);
+    await loadData();
+  }catch(err){
+    showStatus($("settingsStatus"), "Could not upload the background.", true);
+  }
+});
+$("bgRemoveBtn").addEventListener("click", async () => {
+  await sb.from("shop").upsert({id: 1, data: {...shop, bgImage: ""}});
+  await loadData();
+});
+
+/* ---------- Start ---------- */
+async function start(){
+  if(SUPABASE_URL.includes("YOUR-PROJECT") || SUPABASE_ANON_KEY.includes("YOUR-ANON")){
+    $("shopState").textContent = "Setup needed: add your Supabase URL and key at the top of index.html.";
+    return;
+  }
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  sb.auth.onAuthStateChange((_event, s) => setSession(s));
+  const {data} = await sb.auth.getSession();
+  setSession(data.session);
+  await loadData();
+  if(loaded && !products.length && owner){
+    $("shopState").innerHTML = 'The shop is empty. <button class="small-btn" id="seedBtn">Load default products</button>';
+    $("seedBtn").addEventListener("click", seedDefaults);
+  }
+  subscribeLive();
+}
+
+renderCategories();
+applyShop();
+start();
+</script>
+</body>
+</html>
