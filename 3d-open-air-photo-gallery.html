@@ -1,0 +1,2829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Open-Air Virtual Photo Gallery — Noah &amp; Ella Proposal</title>
+  <!-- Primary Three.js r128 CDN with automatic multi-CDN fallback loader -->
+  <script id="three-primary-script" src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    /* =====================================================================
+       1. SELF-CONTAINED RESET & GLASSMORPHISM THEME CSS
+       ===================================================================== */
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 35%, #1e293b 0%, #090d16 100%);
+      color: #f8fafc;
+      -webkit-font-smoothing: antialiased;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    button, input, select, textarea { font-family: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+    input, textarea, select { user-select: text; -webkit-user-select: text; }
+    .hidden { display: none !important; }
+
+    #canvas-container {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    canvas { display: block; }
+
+    body.reel-mode #canvas-container {
+      width: min(100vw, 56.25vh); height: 100vh; left: 50%; transform: translateX(-50%);
+      border-left: 2px solid rgba(255,255,255,0.28); border-right: 2px solid rgba(255,255,255,0.28);
+      box-shadow: 0 0 60px rgba(0,0,0,0.9);
+    }
+    body.reel-mode .hud-header,
+    body.reel-mode #joystick-container,
+    body.reel-mode #studio-drawer,
+    body.reel-mode #music-panel {
+      opacity: 0 !important; pointer-events: none !important; display: none !important;
+    }
+
+    .glass {
+      background: rgba(15, 18, 28, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .panel-box {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px; padding: 11px; margin-bottom: 10px;
+    }
+
+    /* =====================================================================
+       2. TOP FLOATING HUD HEADER
+       ===================================================================== */
+    .hud-header {
+      position: fixed; top: 10px; left: 10px; right: 10px; z-index: 25;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+      pointer-events: none;
+    }
+    .brand-card {
+      pointer-events: auto; display: flex; align-items: center; gap: 10px;
+      padding: 8px 12px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+      max-width: 44vw;
+    }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #0ea5e9, #10b981, #fbbf24);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; flex-shrink: 0;
+    }
+    .brand-title { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-sub { margin: 2px 0 0; font-size: 10px; color: #fde68a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .hud-actions {
+      pointer-events: auto; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px;
+    }
+    .hud-btn {
+      border-radius: 13px; padding: 8px 11px; font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 5px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.42);
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+    .hud-btn:hover { background-color: rgba(255,255,255,0.16); }
+    .hud-btn:active { transform: scale(0.95); }
+    .hud-btn-amber { background: #fbbf24; color: #0b0f19; font-weight: 700; border: 1px solid #fde68a; }
+    .hud-btn-amber:hover { background: #fcd34d; }
+    .hud-btn-crackers {
+      background: rgba(180, 83, 9, 0.55); border: 1px solid rgba(250, 204, 21, 0.8); color: #fef08a;
+    }
+    .hud-btn-share {
+      background: linear-gradient(90deg, #5f259f, #c026d3);
+      border: 1px solid rgba(255,255,255,0.22); color: #ffffff;
+    }
+    .hud-btn-share.unlocked {
+      background: linear-gradient(90deg, #059669, #0d9488);
+      border-color: rgba(110,231,183,0.45);
+    }
+    .price-pill {
+      background: rgba(250,204,21,0.22); border: 1px solid rgba(253,224,71,0.55);
+      color: #fef08a; padding: 1px 5px; border-radius: 6px; font-size: 9px; font-weight: 800;
+    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.38); }
+    .status-dot.on { background: #34d399; }
+    #music-eq.on { background: #f472b6; animation: pulseDot 0.9s infinite; }
+    @keyframes pulseDot { 0%,100%{transform:scale(1);opacity:1;} 50%{transform:scale(1.65);opacity:0.6;} }
+
+    @media (max-width: 720px) {
+      .hide-sm { display: none !important; }
+      .brand-card { max-width: 42vw; padding: 7px 9px; }
+      .hud-btn { padding: 7px 9px; font-size: 11px; }
+    }
+
+    /* =====================================================================
+       3. ALL-IN-ONE COLLAPSIBLE CUSTOMIZE STUDIO DRAWER
+       ===================================================================== */
+    #studio-drawer {
+      position: fixed; top: 0; right: 0; height: 100%; width: 390px; max-width: 100vw;
+      z-index: 40; display: flex; flex-direction: column;
+      border-left: 1px solid rgba(255,255,255,0.16);
+      box-shadow: -15px 0 45px rgba(0,0,0,0.68);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #studio-drawer.closed { transform: translateX(102%); }
+    .drawer-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 13px 16px; border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .studio-tabs {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px;
+      padding: 7px; border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .tab-btn {
+      padding: 7px 3px; border-radius: 9px; font-size: 10px; font-weight: 700;
+      color: #cbd5e1; transition: background 0.15s, color 0.15s; text-align: center;
+    }
+    .tab-btn.active { background: #fbbf24; color: #0b0f19; }
+    .drawer-body {
+      flex: 1; overflow-y: auto; padding: 13px; touch-action: pan-y;
+    }
+    .drawer-body::-webkit-scrollbar { width: 6px; }
+    .drawer-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 99px; }
+
+    .section-label {
+      display: block; font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: #fcd34d; margin: 12px 0 6px;
+    }
+    .section-label:first-child { margin-top: 0; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .chip-btn {
+      padding: 8px 9px; border-radius: 11px; font-size: 11.5px; font-weight: 600;
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+      color: #e2e8f0; text-align: left; display: flex; align-items: center; gap: 6px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .chip-btn:hover { background: rgba(255,255,255,0.14); }
+    .chip-btn.active { background: #fbbf24; color: #0b0f19; border-color: #fde68a; font-weight: 700; }
+    .chip-btn.active-emerald { background: #34d399; color: #0b0f19; border-color: #a7f3d0; font-weight: 700; }
+
+    .theme-card {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 10px; border-radius: 12px; margin-bottom: 6px; text-align: left;
+      background: rgba(255,255,255,0.06); border: 1px solid transparent; transition: background 0.15s;
+    }
+    .theme-card:hover { background: rgba(255,255,255,0.12); }
+    .theme-card.active { background: rgba(255,255,255,0.16); border-color: rgba(251,191,36,0.65); }
+    .check-dot { width: 8px; height: 8px; border-radius: 50%; background: #fbbf24; flex-shrink: 0; margin-left: 8px; }
+
+    .field-label { display: block; font-size: 11px; color: #cbd5e1; margin-bottom: 4px; font-weight: 500; }
+    .field-input, .field-select, .field-textarea {
+      width: 100%; background: rgba(0,0,0,0.45);
+      border: 1px solid rgba(255,255,255,0.18); border-radius: 10px;
+      padding: 8px 10px; font-size: 12px; color: #ffffff; outline: none;
+    }
+    .field-select { background-color: #0f172a; }
+    .field-input:focus, .field-select:focus, .field-textarea:focus { border-color: #fbbf24; }
+    input[type="color"] {
+      width: 100%; height: 32px; padding: 0; border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 8px; background: #0f172a; cursor: pointer;
+    }
+    input[type="range"] { width: 100%; accent-color: #fbbf24; }
+
+    /* =====================================================================
+       4. BOTTOM-LEFT ANALOG JOYSTICK, TOAST & REEL EXIT
+       ===================================================================== */
+    #joystick-container {
+      position: fixed; bottom: 18px; left: 18px; z-index: 20; touch-action: none;
+    }
+    #joystick-base {
+      position: relative; width: 112px; height: 112px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, rgba(15,18,28,0.85) 75%);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(255,255,255,0.18);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.55);
+      display: flex; align-items: center; justify-content: center;
+      cursor: grab; touch-action: none;
+    }
+    #joystick-base.active { border-color: rgba(251,191,36,0.6); }
+    #joystick-knob {
+      width: 46px; height: 46px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.4), rgba(56,189,248,0.3) 55%, rgba(251,191,36,0.38));
+      border: 1.5px solid rgba(255,255,255,0.5);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.55);
+      pointer-events: none; will-change: transform;
+      transition: transform 0.14s cubic-bezier(0.22,1,0.36,1);
+    }
+    #joystick-base.active #joystick-knob { transition: none; }
+
+    .exit-reel-btn {
+      position: fixed; top: 16px; right: 16px; z-index: 45;
+      padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      display: none; align-items: center; gap: 6px;
+    }
+    .exit-reel-btn.visible { display: flex; }
+
+    #toast {
+      position: fixed; bottom: 22px; left: 50%; transform: translate(-50%, 16px); z-index: 80;
+      padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fde68a;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
+      max-width: 90vw; text-align: center;
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    /* =====================================================================
+       5. MODALS (HELP, LIGHTBOX, MESSAGE BOARD, PAYMENT, WEBGL FALLBACK)
+       ===================================================================== */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 50;
+      background: rgba(0,0,0,0.68); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      align-items: center; justify-content: center; padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-height: 92vh; overflow-y: auto; border-radius: 22px;
+      padding: 18px; box-shadow: 0 25px 60px rgba(0,0,0,0.75); touch-action: pan-y;
+    }
+    .modal-sm { max-width: 440px; }
+    .modal-md { max-width: 520px; }
+    .modal-lg { max-width: 880px; }
+    .modal-xl { max-width: 980px; }
+    .modal-header {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+      padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .close-circle {
+      width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.12);
+      color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .close-circle:hover { background: rgba(255,255,255,0.22); }
+    .split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+    @media (max-width: 740px) { .split-grid { grid-template-columns: 1fr; } }
+
+    .preview-canvas {
+      width: 100%; height: auto; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.16); display: block; background: #09090b;
+    }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .row-gap { display: flex; align-items: center; gap: 8px; }
+    .seg-group {
+      display: inline-flex; background: rgba(0,0,0,0.45);
+      border: 1px solid rgba(255,255,255,0.14); border-radius: 9px; padding: 2px;
+    }
+    .seg-btn { padding: 4px 8px; border-radius: 7px; font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.65); }
+    .seg-btn.active { background: #0284c7; color: #fff; }
+
+    .btn-primary-grad {
+      width: 100%; padding: 11px 16px; border-radius: 13px;
+      background: linear-gradient(90deg, #0ea5e9, #10b981, #f59e0b);
+      color: #fff; font-size: 13px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-secondary {
+      padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,0.12);
+      color: #fff; font-size: 12px; font-weight: 600; flex-shrink: 0;
+    }
+    .btn-emerald {
+      padding: 9px 14px; border-radius: 10px;
+      background: linear-gradient(90deg, #10b981, #0d9488);
+      color: #fff; font-size: 12px; font-weight: 700; flex-shrink: 0;
+    }
+    .btn-phonepe {
+      width: 100%; padding: 11px 14px; border-radius: 12px; background: #5f259f;
+      border: 1px solid rgba(216,180,254,0.35); color: #fff; font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .upi-copy-btn {
+      width: 100%; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,0.42);
+      border: 1px solid rgba(255,255,255,0.16); display: flex; align-items: center;
+      justify-content: space-between; gap: 8px; font-size: 11px;
+    }
+    .btn-whatsapp {
+      width: 100%; padding: 12px; border-radius: 13px;
+      background: linear-gradient(90deg, #10b981, #16a34a);
+      color: #fff; font-size: 13px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-portable {
+      width: 100%; padding: 10px; border-radius: 13px;
+      background: linear-gradient(90deg, rgba(245,158,11,0.25), rgba(244,63,94,0.25));
+      border: 1px solid rgba(251,191,36,0.45); color: #fde68a; font-size: 12px; font-weight: 700;
+    }
+    .qr-row { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+    @media (max-width: 480px) { .qr-row { flex-direction: column; text-align: center; } }
+    .qr-box { background: #fff; padding: 8px; border-radius: 14px; border: 2px solid transparent; display: inline-block; }
+    @keyframes pulseRing { 0%,100%{box-shadow:0 0 0 0 rgba(168,85,247,0.85);} 50%{box-shadow:0 0 0 10px rgba(168,85,247,0);} }
+    .qr-highlight { animation: pulseRing 1.3s ease-in-out 3; border-color: #a855f7 !important; }
+    .alert-amber {
+      background: rgba(245,158,11,0.16); border: 1px solid rgba(251,191,36,0.45);
+      border-radius: 12px; padding: 10px 12px; font-size: 11px; color: #fde68a; margin-bottom: 10px;
+    }
+    .verified-banner {
+      background: linear-gradient(90deg, rgba(6,78,59,0.88), rgba(17,94,89,0.88));
+      border: 1px solid rgba(52,211,153,0.45); border-radius: 14px;
+      padding: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;
+    }
+
+    /* =====================================================================
+       6. MUSIC & SONGS FLOATING PANEL
+       ===================================================================== */
+    #music-panel {
+      position: fixed; bottom: 18px; right: 14px; z-index: 35;
+      width: 300px; max-width: calc(100vw - 28px);
+      border-radius: 18px; padding: 13px; box-shadow: 0 20px 45px rgba(0,0,0,0.68);
+      touch-action: pan-y;
+    }
+    .m-controls { display: flex; align-items: center; justify-content: space-between; margin: 10px 0; }
+    .m-btn {
+      width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.1);
+      color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px;
+    }
+    .m-play-btn {
+      width: 42px; height: 42px; border-radius: 50%;
+      background: linear-gradient(135deg, #ec4899, #fbbf24);
+      color: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px;
+    }
+    .m-list { max-height: 110px; overflow-y: auto; margin: 8px 0; }
+    .m-row {
+      display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 9px;
+      cursor: pointer; font-size: 11px;
+    }
+    .m-row:hover { background: rgba(255,255,255,0.08); }
+    .m-row.cur { background: rgba(244,114,182,0.22); color: #fbcfe8; font-weight: 600; }
+    .m-add-label {
+      position: relative; overflow: hidden; width: 100%; padding: 8px 12px; border-radius: 11px;
+      background: linear-gradient(90deg, #ec4899, #f43f5e, #fbbf24);
+      font-size: 11.5px; font-weight: 700; color: #fff;
+      display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Hidden File Inputs -->
+  <input type="file" id="multi-upload-input" accept="image/*" multiple class="hidden" />
+  <input type="file" id="single-upload-input" accept="image/*" class="hidden" />
+
+  <!-- Top Floating HUD -->
+  <header class="hud-header">
+    <div class="glass brand-card">
+      <div class="brand-icon">💍</div>
+      <div style="min-width:0;">
+        <h1 class="brand-title">3D Open-Air Gallery</h1>
+        <p id="active-theme-label" class="brand-sub">🏖️ Beachfront Shore • 💍 Proposal</p>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button type="button" id="btn-fire-crackers" class="hud-btn hud-btn-crackers hidden" title="Launch Crackers & Fireworks">
+        <span>🎆 Fire Crackers</span>
+      </button>
+      <button type="button" id="btn-sky-cycle" class="glass hud-btn" title="Switch Sky Time of Day">
+        <span id="sky-btn-icon">☀️</span>
+        <span id="sky-btn-label" class="hide-sm">Day</span>
+      </button>
+      <button type="button" id="btn-music" class="glass hud-btn" title="Music & Songs">
+        <span>🎵</span>
+        <span id="music-eq" class="status-dot"></span>
+        <span class="hide-sm">Music</span>
+      </button>
+      <button type="button" id="btn-share-unlock" class="hud-btn hud-btn-share" title="Unlock & Share">
+        <span id="share-btn-label" style="display:inline-flex; align-items:center; gap:5px; flex-wrap:wrap;">
+          <span>🔒 Unlock / Share</span>
+          <span style="text-decoration:line-through; opacity:0.65; font-size:10px;">₹3000</span>
+          <span class="price-pill">50% OFF</span>
+          <span style="font-weight:800;">₹1499</span>
+        </span>
+      </button>
+      <button type="button" id="btn-open-studio" class="hud-btn hud-btn-amber">
+        <span>🎨</span>
+        <span>Customize</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- All-in-One Collapsible Customize Studio Drawer -->
+  <aside id="studio-drawer" class="glass closed">
+    <div class="drawer-head">
+      <div>
+        <h2 style="margin:0; font-size:14px; font-weight:700;">Customize Studio</h2>
+        <p style="margin:2px 0 0; font-size:10px; color:#94a3b8;">Venues, Themes, Decor & FX, Board & Photos</p>
+      </div>
+      <button type="button" id="btn-close-studio" class="close-circle" aria-label="Close">✕</button>
+    </div>
+
+    <div class="studio-tabs">
+      <button type="button" class="tab-btn active" data-tab="venues">Venues</button>
+      <button type="button" class="tab-btn" data-tab="themes">Themes</button>
+      <button type="button" class="tab-btn" data-tab="decor">Decor&amp;FX</button>
+      <button type="button" class="tab-btn" data-tab="photos">Board/Pic</button>
+      <button type="button" class="tab-btn" data-tab="controls">Controls</button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- TAB 1: 7 OPEN-AIR VENUES -->
+      <div id="tab-venues" class="studio-panel">
+        <span class="section-label">7 Open-Air Venues</span>
+        <div id="venue-list"></div>
+
+        <span class="section-label">Sky Time-of-Day</span>
+        <div id="sky-grid" class="grid-3"></div>
+      </div>
+
+      <!-- TAB 2: 13 UNIQUE OCCASION THEMES -->
+      <div id="tab-themes" class="studio-panel hidden">
+        <span class="section-label">13 Unique Occasion Themes</span>
+        <div id="theme-list"></div>
+      </div>
+
+      <!-- TAB 3: DECOR & FX -->
+      <div id="tab-decor" class="studio-panel hidden">
+        <span class="section-label">Noah &amp; Ella Couple</span>
+        <div class="panel-box" style="padding:8px;">
+          <button type="button" id="btn-toggle-couple" class="chip-btn active-emerald" style="width:100%; margin-bottom:7px;">💑 Couple: ON</button>
+          <div class="grid-2" style="margin-bottom:6px;">
+            <div>
+              <label for="input-boy-name" class="field-label">Boy Name</label>
+              <input id="input-boy-name" type="text" class="field-input" value="Noah" />
+            </div>
+            <div>
+              <label for="input-girl-name" class="field-label">Girl Name</label>
+              <input id="input-girl-name" type="text" class="field-input" value="Ella" />
+            </div>
+          </div>
+          <label for="input-noah-speech" class="field-label">Noah Speech Bubble</label>
+          <input id="input-noah-speech" type="text" class="field-input" style="margin-bottom:6px;" value="will you marry me? 🥺💍" />
+          <label for="select-couple-pose" class="field-label">Couple Pose</label>
+          <select id="select-couple-pose" class="field-select">
+            <option value="auto" selected>Theme Ideal (Auto)</option>
+            <option value="propose">Proposal Kneel</option>
+            <option value="mangalsutra">Mangalsutra (Marriage)</option>
+            <option value="stand">Standing Together</option>
+            <option value="dance">Dancing</option>
+            <option value="celebrate">Celebrating</option>
+          </select>
+        </div>
+
+        <span class="section-label">Plaza Decor Toggles</span>
+        <div id="decor-toggles-grid" class="grid-2"></div>
+
+        <span class="section-label">Welcoming Mat / Aisle Carpet</span>
+        <div class="panel-box" style="padding:8px;">
+          <select id="mat-style-select" class="field-select">
+            <option value="crimson_gold">Royal Crimson &amp; Gold</option>
+            <option value="ivory_floral">Ivory Floral</option>
+            <option value="emerald_mehendi">Emerald Mehendi</option>
+            <option value="pink_proposal" selected>Pink Proposal</option>
+            <option value="black_gold">Classic Black &amp; Gold</option>
+            <option value="none">None (Hidden)</option>
+          </select>
+        </div>
+
+        <span class="section-label">Crackers &amp; Fireworks (Any Theme)</span>
+        <div class="panel-box" style="padding:8px;">
+          <div class="grid-2" style="margin-bottom:6px;">
+            <button type="button" id="btn-toggle-crackers-fx" class="chip-btn">🎆 Crackers: OFF</button>
+            <button type="button" id="btn-launch-crackers-now" class="chip-btn" style="background:rgba(180,83,9,0.48); border-color:#facc15; justify-content:center;">Launch Salvo</button>
+          </div>
+          <select id="crackers-palette-select" class="field-select">
+            <option value="multi">Palette: Multi Mix</option>
+            <option value="gold">Palette: Gold Royal</option>
+            <option value="neon">Palette: Neon Party</option>
+            <option value="rose">Palette: Rose Romance</option>
+          </select>
+        </div>
+
+        <span class="section-label">Heart / Love Shape Animation FX</span>
+        <div class="panel-box" style="padding:8px;">
+          <button type="button" id="btn-toggle-heart-fx" class="chip-btn" style="width:100%; margin-bottom:6px;">❤️ 3D Floating Hearts: OFF</button>
+          <select id="heart-color-select" class="field-select">
+            <option value="crimson">Color: Crimson Red</option>
+            <option value="rose">Color: Rose Pink</option>
+            <option value="gold">Color: Royal Gold</option>
+            <option value="white">Color: Pure White</option>
+            <option value="rainbow">Color: Rainbow Mix</option>
+          </select>
+        </div>
+
+        <span class="section-label">Particle FX</span>
+        <div id="fx-buttons-grid" class="grid-2"></div>
+      </div>
+
+      <!-- TAB 4: BOARD & 14 PHOTOS -->
+      <div id="tab-photos" class="studio-panel hidden">
+        <span class="section-label">Pavilion Message Board</span>
+        <div class="panel-box">
+          <p style="margin:0 0 8px; font-size:11px; color:#cbd5e1;">Customize the centerpiece 4.6m × 2.7m message board with fonts, frame styles, and presets.</p>
+          <button type="button" id="btn-drawer-edit-board" class="btn-primary-grad">✍️ Open Message Board Designer</button>
+        </div>
+
+        <span class="section-label">14 Outdoor Photo Easels</span>
+        <div class="panel-box">
+          <button type="button" id="btn-drawer-multi-upload" class="chip-btn active" style="width:100%; justify-content:center; margin-bottom:8px;">📤 Bulk Upload Multiple Photos</button>
+          <div id="easel-quick-grid" class="grid-2"></div>
+        </div>
+      </div>
+
+      <!-- TAB 5: CONTROLS -->
+      <div id="tab-controls" class="studio-panel hidden">
+        <span class="section-label">Tour &amp; View Controls</span>
+        <div class="grid-2">
+          <button type="button" id="btn-autowalk" class="chip-btn">🚶 Auto-Walk: OFF</button>
+          <button type="button" id="btn-reel-mode" class="chip-btn">📱 9:16 Reel Mode</button>
+          <button type="button" id="btn-reset-view" class="chip-btn">🏠 Reset View</button>
+          <button type="button" id="btn-drawer-music" class="chip-btn">🎵 Music Player</button>
+        </div>
+
+        <span class="section-label">Navigation Guide</span>
+        <div class="panel-box" style="font-size:11.5px; color:#cbd5e1; line-height:1.55;">
+          • <b>Walk:</b> Bottom-left Analog Joystick or <kbd>WASD</kbd> / Arrow keys.<br />
+          • <b>Look:</b> Drag anywhere on the 3D screen.<br />
+          • <b>Edit Photo:</b> Tap any of the 14 outdoor easels.<br />
+          • <b>Edit Board:</b> Tap the center Pavilion Message Board.
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom-Left Analog Joystick -->
+  <div id="joystick-container" aria-label="Walking Joystick">
+    <div id="joystick-base">
+      <div id="joystick-knob"></div>
+    </div>
+  </div>
+
+  <!-- Exit 9:16 Reel Pill -->
+  <button type="button" id="btn-exit-reel" class="glass exit-reel-btn">Exit 9:16 Reel</button>
+
+  <!-- Toast -->
+  <div id="toast" class="glass">Ready</div>
+
+  <!-- WebGL Error Fallback -->
+  <div id="webgl-error-screen" class="modal-backdrop">
+    <div class="glass modal-card modal-sm" style="text-align:center;">
+      <h2 style="margin:0 0 8px; color:#fb7185;">3D Graphics Notice</h2>
+      <p id="webgl-error-msg" style="font-size:12px; color:#cbd5e1; margin-bottom:14px;">WebGL rendering could not start in this browser window.</p>
+      <button type="button" onclick="window.location.reload()" class="btn-primary-grad">Reload Gallery</button>
+    </div>
+  </div>
+
+  <!-- Startup Controls Modal -->
+  <div id="help-overlay" class="modal-backdrop open">
+    <div class="glass modal-card modal-sm" style="text-align:center;">
+      <div style="width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,#f43f5e,#fbbf24,#0ea5e9);margin:0 auto 10px;display:flex;align-items:center;justify-content:center;font-size:24px;">💍</div>
+      <h2 style="margin:0 0 6px; font-size:19px;">3D Open-Air Virtual Gallery</h2>
+      <p style="margin:0 0 14px; font-size:12px; color:#cbd5e1; line-height:1.45;">
+        Featuring <b>Noah &amp; Ella's Proposal</b> on the Beachfront Shore, <b>7 Open-Air Venues</b>, <b>13 Unique Animated Themes</b>, <b>14 Photo Easels</b>, and the <b>Pavilion Message Board</b>.
+      </p>
+      <button type="button" id="btn-start-tour" class="btn-primary-grad" onclick="document.getElementById('help-overlay').classList.remove('open')">Enter Open-Air Gallery</button>
+    </div>
+  </div>
+
+  <!-- Photo & Plaque Lightbox Editor Modal -->
+  <div id="lightbox-modal" class="modal-backdrop">
+    <div class="glass modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <span id="lightbox-frame-badge" style="font-size:10px;font-weight:700;text-transform:uppercase;color:#fde047;">Easel #1</span>
+          <h3 style="margin:2px 0 0; font-size:16px;">Photo Framing &amp; 3D Plaque Editor</h3>
+        </div>
+        <button type="button" id="btn-close-lightbox" class="close-circle">✕</button>
+      </div>
+
+      <div class="split-grid">
+        <div>
+          <div class="row-between" style="margin-bottom:6px;">
+            <span style="font-size:10px;font-weight:700;color:#7dd3fc;text-transform:uppercase;">4:3 Preview (Drag to Pan)</span>
+            <span id="photo-zoom-readout" style="font-size:10px;font-family:monospace;color:#7dd3fc;">1.00x • Fit</span>
+          </div>
+          <canvas id="photo-crop-preview-canvas" width="640" height="480" class="preview-canvas" style="cursor:grab; touch-action:none; margin-bottom:10px;"></canvas>
+
+          <div class="panel-box" style="padding:9px;">
+            <div class="row-between" style="margin-bottom:6px;">
+              <span style="font-size:11px;font-weight:700;color:#7dd3fc;">Framing</span>
+              <div class="row-gap">
+                <button type="button" id="btn-photo-fit" class="seg-btn active">Fit</button>
+                <button type="button" id="btn-photo-fill" class="seg-btn">Fill</button>
+                <button type="button" id="btn-photo-reset-crop" class="btn-secondary" style="padding:3px 8px;font-size:10px;">Reset</button>
+              </div>
+            </div>
+            <div class="row-gap">
+              <button type="button" id="btn-photo-zoom-out" class="btn-secondary" style="padding:4px 9px;">−</button>
+              <input id="photo-zoom-slider" type="range" min="40" max="300" value="100" style="flex:1;" />
+              <button type="button" id="btn-photo-zoom-in" class="btn-secondary" style="padding:4px 9px;">+</button>
+            </div>
+          </div>
+
+          <span style="display:block;font-size:10px;font-weight:700;color:#fde047;text-align:center;margin-bottom:5px;text-transform:uppercase;">Live 3D Plaque Preview</span>
+          <canvas id="plaque-preview-canvas" width="640" height="220" class="preview-canvas"></canvas>
+        </div>
+
+        <div>
+          <div class="panel-box">
+            <div class="row-between" style="margin-bottom:6px;">
+              <label for="lightbox-title" style="font-size:11px;font-weight:700;color:#fcd34d;">Photo Title</label>
+              <input id="plaque-title-color" type="color" value="#fde68a" style="width:36px;height:26px;" />
+            </div>
+            <input id="lightbox-title" type="text" class="field-input" />
+          </div>
+
+          <div class="panel-box">
+            <div class="row-between" style="margin-bottom:6px;">
+              <label for="lightbox-desc" style="font-size:11px;font-weight:700;color:#fda4af;">Description / Feelings</label>
+              <input id="plaque-desc-color" type="color" value="#f4f4f5" style="width:36px;height:26px;" />
+            </div>
+            <textarea id="lightbox-desc" rows="3" class="field-textarea"></textarea>
+          </div>
+
+          <div class="panel-box row-between">
+            <label for="plaque-bg-select" style="font-size:11px;font-weight:700;">Plaque Background</label>
+            <select id="plaque-bg-select" class="field-select" style="width:auto;min-width:170px;">
+              <option value="obsidian_gold">Obsidian &amp; Gold</option>
+              <option value="royal_ivory">Royal Ivory &amp; Gold</option>
+              <option value="crimson_velvet">Crimson Velvet</option>
+              <option value="emerald_silk">Emerald Silk</option>
+              <option value="midnight_blue">Midnight Sapphire</option>
+              <option value="sandalwood">Temple Sandalwood</option>
+            </select>
+          </div>
+
+          <button type="button" id="btn-replace-photo" class="btn-primary-grad">📤 Upload / Replace Photo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pavilion Message Board Designer Modal -->
+  <div id="message-modal" class="modal-backdrop">
+    <div class="glass modal-card modal-xl">
+      <div class="modal-header">
+        <div>
+          <span style="font-size:10px;font-weight:700;text-transform:uppercase;color:#fb7185;">Centerpiece 4.6m × 2.7m Display</span>
+          <h3 style="margin:2px 0 0; font-size:17px;">Pavilion Message Board Designer</h3>
+        </div>
+        <button type="button" id="btn-close-message" class="close-circle">✕</button>
+      </div>
+
+      <div class="split-grid">
+        <div>
+          <canvas id="message-preview-canvas" width="920" height="540" class="preview-canvas" style="margin-bottom:10px;"></canvas>
+          <div class="panel-box">
+            <label for="board-frame-select" class="field-label">Frame Style (6 Designs)</label>
+            <select id="board-frame-select" class="field-select" style="margin-bottom:8px;">
+              <option value="classic">Classic Gold/Wood Frame</option>
+              <option value="royal_arch">Ornate Royal &amp; Temple Arch</option>
+              <option value="neon_led">Glowing Neon LED Frame</option>
+              <option value="frameless_glass">Floating Frameless Glass</option>
+              <option value="carved_rosewood">Carved Rosewood &amp; Brass</option>
+              <option value="floral_garland">Festive Floral Garland Frame</option>
+            </select>
+            <label for="board-surface-select" class="field-label">Surface Finish (12 Finishes)</label>
+            <select id="board-surface-select" class="field-select">
+              <option value="theme">Match Theme (Auto)</option>
+              <option value="ivory_gold">Royal Ivory &amp; Gold</option>
+              <option value="midnight_velvet">Midnight Velvet</option>
+              <option value="pure_white">Pure Gallery White</option>
+              <option value="romantic_rose">Romantic Rose</option>
+              <option value="neon_dark">Neon Dark</option>
+              <option value="haldi_yellow">Haldi Sunshine Yellow</option>
+              <option value="mehendi_green">Mehendi Emerald Green</option>
+              <option value="sangeeth_purple">Sangeeth Royal Purple</option>
+              <option value="temple_sandal">Temple Sandalwood</option>
+              <option value="champagne_silk">Champagne Silk</option>
+              <option value="peacock_teal">Teal Peacock</option>
+            </select>
+          </div>
+          <div class="panel-box">
+            <span class="field-label" style="font-weight:700;">Occasion Presets</span>
+            <div id="board-presets-grid" class="grid-2"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel-box">
+            <div class="row-between" style="margin-bottom:4px;">
+              <label for="msg-headline-input" style="font-size:11px;font-weight:700;color:#fcd34d;">1. Headline</label>
+              <input id="msg-headline-color" type="color" value="#be123c" style="width:36px;height:24px;" />
+            </div>
+            <input id="msg-headline-input" type="text" class="field-input" style="margin-bottom:6px;" />
+            <div class="grid-2">
+              <select id="msg-headline-font" class="field-select">
+                <option value="Georgia, serif">Royal Serif</option>
+                <option value="Palatino, serif">Editorial Serif</option>
+                <option value="system-ui, sans-serif">Modern Sans</option>
+                <option value="'Brush Script MT', cursive">Calligraphy Script</option>
+              </select>
+              <input id="msg-headline-size" type="range" min="68" max="160" value="112" />
+            </div>
+          </div>
+
+          <div class="panel-box">
+            <div class="row-between" style="margin-bottom:4px;">
+              <label for="msg-body-input" style="font-size:11px;font-weight:700;color:#fda4af;">2. Body Message</label>
+              <input id="msg-body-color" type="color" value="#881337" style="width:36px;height:24px;" />
+            </div>
+            <textarea id="msg-body-input" rows="3" class="field-textarea" style="margin-bottom:6px;"></textarea>
+            <div class="grid-2">
+              <select id="msg-body-font" class="field-select">
+                <option value="system-ui, sans-serif">Modern Sans</option>
+                <option value="Georgia, serif">Royal Serif</option>
+                <option value="'Brush Script MT', cursive">Calligraphy Script</option>
+              </select>
+              <input id="msg-body-size" type="range" min="40" max="90" value="54" />
+            </div>
+          </div>
+
+          <div class="panel-box">
+            <div class="row-between" style="margin-bottom:4px;">
+              <label for="msg-sig-input" style="font-size:11px;font-weight:700;color:#7dd3fc;">3. Signature / Footer</label>
+              <input id="msg-sig-color" type="color" value="#b45309" style="width:36px;height:24px;" />
+            </div>
+            <input id="msg-sig-input" type="text" class="field-input" style="margin-bottom:6px;" />
+            <div class="grid-2">
+              <select id="msg-sig-font" class="field-select">
+                <option value="'Brush Script MT', cursive">Calligraphy Script</option>
+                <option value="Georgia, serif">Royal Serif</option>
+                <option value="system-ui, sans-serif">Modern Sans</option>
+              </select>
+              <input id="msg-sig-size" type="range" min="40" max="100" value="70" />
+            </div>
+          </div>
+
+          <button type="button" id="btn-save-message" class="btn-primary-grad">✓ Apply &amp; Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PhonePe ₹1,499 (₹3,000 50% OFF) Payment & Share Modal -->
+  <div id="payment-modal" class="modal-backdrop">
+    <div class="glass modal-card modal-md">
+      <div class="modal-header">
+        <div>
+          <span style="font-size:10px;font-weight:700;text-transform:uppercase;color:#d8b4fe;">PhonePe / UPI Direct Checkout • 50% OFF</span>
+          <h3 style="margin:2px 0 0;font-size:18px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
+            <span>Unlock &amp; Share Gallery</span>
+            <span style="font-size:13px;text-decoration:line-through;opacity:0.5;">₹3,000</span>
+            <span style="color:#fde047;font-weight:800;">₹1,499</span>
+          </h3>
+          <p style="margin:3px 0 0;font-size:11px;color:#cbd5e1;">Pay ₹1,499 to <span style="font-family:monospace;color:#fcd34d;">basawojtejendra@oksbi</span> (Tejendra)</p>
+        </div>
+        <button type="button" id="btn-close-payment" class="close-circle">✕</button>
+      </div>
+
+      <div id="payment-locked-view">
+        <div id="deeplink-fallback-alert" class="alert-amber hidden">
+          PhonePe app couldn't open directly from this window. <b>Scan the QR code below</b> or copy the UPI ID.
+        </div>
+        <div class="panel-box">
+          <div class="row-between" style="padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.1);">
+            <span style="font-size:11px;font-weight:700;">Step 1: Scan QR or Open PhonePe</span>
+            <div class="seg-group">
+              <button type="button" id="btn-qr-fixed" class="seg-btn active">₹1499 Fixed QR</button>
+              <button type="button" id="btn-qr-open" class="seg-btn">Open Amount QR</button>
+            </div>
+          </div>
+          <div class="qr-row">
+            <div style="text-align:center;">
+              <div id="qr-canvas-wrapper" class="qr-box">
+                <canvas id="phonepe-qr-canvas" width="156" height="156" style="display:block;border-radius:8px;"></canvas>
+              </div>
+              <span id="qr-caption-label" style="display:block;font-size:10px;color:#e9d5ff;margin-top:5px;">Scan with PhonePe • ₹1499 Fixed</span>
+            </div>
+            <div style="flex:1;width:100%;display:flex;flex-direction:column;gap:8px;">
+              <button type="button" id="btn-pay-phonepe" class="btn-phonepe">
+                <span style="width:20px;height:20px;border-radius:50%;background:#fff;color:#5f259f;font-weight:800;font-size:11px;display:inline-flex;align-items:center;justify-content:center;">पे</span>
+                <span>Pay ₹1499 with PhonePe</span>
+              </button>
+              <button type="button" id="btn-copy-upi" class="upi-copy-btn">
+                <span style="font-family:monospace;color:#fcd34d;overflow:hidden;text-overflow:ellipsis;">basawojtejendra@oksbi</span>
+                <span id="copy-upi-badge" style="padding:2px 6px;border-radius:5px;background:rgba(255,255,255,0.15);font-size:10px;font-weight:700;">Copy UPI</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-box">
+          <div class="row-between" style="margin-bottom:6px;">
+            <label for="utr-input" style="font-size:12px;font-weight:700;color:#fcd34d;">Step 2: 12-Digit PhonePe UTR</label>
+            <button type="button" id="btn-demo-autopin" style="color:#d8b4fe;font-size:11px;font-weight:700;">Test Auto-PIN Demo</button>
+          </div>
+          <div class="row-gap">
+            <input id="utr-input" type="text" inputmode="numeric" maxlength="12" placeholder="12-digit UTR" class="field-input" style="font-family:monospace;" />
+            <button type="button" id="btn-verify-utr" class="btn-emerald">Verify &amp; Auto-PIN</button>
+          </div>
+        </div>
+
+        <div class="panel-box row-between" style="margin-bottom:0;">
+          <span style="font-size:11px;font-weight:600;">Have a PIN?</span>
+          <div class="row-gap" style="flex:1;max-width:210px;">
+            <input id="existing-pin-input" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" class="field-input" style="font-family:monospace;letter-spacing:0.12em;" />
+            <button type="button" id="btn-unlock-with-pin" class="btn-secondary">Unlock</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="payment-unlocked-view" class="hidden">
+        <div class="verified-banner">
+          <div>
+            <span style="display:block;font-size:10px;font-weight:700;color:#6ee7b7;text-transform:uppercase;">✓ Payment Verified (₹1,499)</span>
+            <div style="display:flex;align-items:baseline;gap:8px;margin-top:2px;">
+              <span style="font-size:12px;">PIN:</span>
+              <span id="generated-pin-display" style="font-size:20px;font-family:monospace;font-weight:800;color:#fcd34d;">000000</span>
+            </div>
+            <p id="verified-utr-label" style="margin:2px 0 0;font-size:10px;font-family:monospace;color:rgba(255,255,255,0.65);">UTR: —</p>
+          </div>
+          <button type="button" id="btn-copy-pin" class="btn-secondary">Copy PIN</button>
+        </div>
+
+        <div class="panel-box" style="margin-bottom:0;">
+          <label for="share-url-input" class="field-label" style="font-weight:700;">Shareable 3D Gallery Link</label>
+          <div class="row-gap" style="margin-bottom:10px;">
+            <input id="share-url-input" type="text" readonly class="field-input" style="font-family:monospace;color:#7dd3fc;" />
+            <button type="button" id="btn-copy-share-url" class="btn-secondary">Copy</button>
+          </div>
+          <button type="button" id="btn-share-whatsapp" class="btn-whatsapp" style="margin-bottom:10px;">💬 Share on WhatsApp</button>
+          <button type="button" id="btn-download-portable-html" class="btn-portable">⬇ Download Self-Contained Shareable HTML</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Music & Songs Floating Panel -->
+  <div id="music-panel" class="glass hidden">
+    <div class="row-between" style="margin-bottom:6px;">
+      <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:#fbcfe8;">🎵 Music &amp; Songs</span>
+      <button type="button" id="music-close" class="close-circle" style="width:26px;height:26px;font-size:12px;">✕</button>
+    </div>
+    <p id="music-title" style="margin:0;font-size:12px;font-weight:700;color:#fde68a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Built-in Ambient Melody</p>
+    <div class="m-controls">
+      <button type="button" id="music-prev" class="m-btn">⏮</button>
+      <button type="button" id="music-play" class="m-play-btn">▶</button>
+      <button type="button" id="music-next" class="m-btn">⏭</button>
+    </div>
+    <div class="row-gap">
+      <span style="font-size:12px;">🔊</span>
+      <input id="music-vol" type="range" min="0" max="100" value="70" style="flex:1;" />
+    </div>
+    <div id="music-list" class="m-list"></div>
+    <label class="m-add-label">
+      <span>+ Add Audio File (.mp3 / .wav)</span>
+      <input type="file" id="music-file-input" accept="audio/*" multiple style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;" />
+    </label>
+  </div>
+
+  <script>
+    /* =====================================================================
+       SAFE DOM HELPERS (Prevents any missing-element uncaught error)
+       ===================================================================== */
+    const $id = id => document.getElementById(id);
+    const onEl = (id, evt, fn) => { const el = $id(id); if (el) el.addEventListener(evt, fn); };
+
+    /* Safe rounded rectangle path helper for older browsers/WebViews */
+    function drawRoundRect(ctx, x, y, w, h, r) {
+      if (typeof ctx.roundRect === 'function') {
+        ctx.beginPath(); ctx.roundRect(x, y, w, h, r); return;
+      }
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    /* =====================================================================
+       1. PURE-JS OFFLINE ISO/IEC 18004 QR CODE ENCODER (PureQR)
+       ===================================================================== */
+    const PureQR = (function () {
+      const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+      let x = 1;
+      for (let i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x = (x << 1) ^ (x & 0x80 ? 0x11d : 0); }
+      for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+      const gfMul = (a, b) => (a === 0 || b === 0 ? 0 : EXP[LOG[a] + LOG[b]]);
+      function rsRemainder(data, ecLen) {
+        let poly = [1];
+        for (let i = 0; i < ecLen; i++) {
+          const next = new Array(poly.length + 1).fill(0);
+          for (let j = 0; j < poly.length; j++) { next[j] ^= poly[j]; next[j + 1] ^= gfMul(poly[j], EXP[i]); }
+          poly = next;
+        }
+        const msg = data.concat(new Array(ecLen).fill(0));
+        for (let i = 0; i < data.length; i++) {
+          const c = msg[i];
+          if (c !== 0) for (let j = 0; j < poly.length; j++) msg[i + j] ^= gfMul(poly[j], c);
+        }
+        return msg.slice(data.length);
+      }
+      const VERSIONS = [
+        null,
+        { size: 21, dataBytes: 16, ecBytes: 10, align: [] },
+        { size: 25, dataBytes: 28, ecBytes: 16, align: [6, 18] },
+        { size: 29, dataBytes: 44, ecBytes: 26, align: [6, 22] },
+        { size: 33, dataBytes: 64, ecBytes: 36, align: [6, 26] },
+        { size: 37, dataBytes: 86, ecBytes: 48, align: [6, 30] },
+        { size: 41, dataBytes: 108, ecBytes: 64, align: [6, 34] }
+      ];
+      function encodeMatrix(text) {
+        const bytes = Array.from(new TextEncoder().encode(text));
+        let ver = 1;
+        while (ver < VERSIONS.length - 1 && bytes.length + 2 > VERSIONS[ver].dataBytes) ver++;
+        const spec = VERSIONS[ver], size = spec.size, bits = [];
+        const push = (v, l) => { for (let i = l - 1; i >= 0; i--) bits.push((v >>> i) & 1); };
+        push(0b0100, 4); push(Math.min(bytes.length, spec.dataBytes - 2), 8);
+        for (let i = 0; i < Math.min(bytes.length, spec.dataBytes - 2); i++) push(bytes[i], 8);
+        push(0, Math.min(4, spec.dataBytes * 8 - bits.length));
+        while (bits.length % 8 !== 0) bits.push(0);
+        const cws = [];
+        for (let i = 0; i < bits.length; i += 8) {
+          let b = 0; for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j]; cws.push(b);
+        }
+        const pads = [0xec, 0x11]; let pi = 0;
+        while (cws.length < spec.dataBytes) cws.push(pads[(pi++) % 2]);
+        const stream = [];
+        for (const cw of cws.concat(rsRemainder(cws, spec.ecBytes))) for (let i = 7; i >= 0; i--) stream.push((cw >>> i) & 1);
+        const mod = Array.from({ length: size }, () => new Int8Array(size));
+        const isF = Array.from({ length: size }, () => new Uint8Array(size));
+        const setF = (r, c, v) => { if (r >= 0 && r < size && c >= 0 && c < size) { mod[r][c] = v ? 1 : 0; isF[r][c] = 1; } };
+        const finder = (r0, c0) => {
+          for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+            const o = r >= 0 && r <= 6 && c >= 0 && c <= 6, inn = r >= 2 && r <= 4 && c >= 2 && c <= 4, bd = r === 0 || r === 6 || c === 0 || c === 6;
+            setF(r0 + r, c0 + c, o && (bd || inn) ? 1 : 0);
+          }
+        };
+        finder(0, 0); finder(0, size - 7); finder(size - 7, 0);
+        for (const ar of spec.align) for (const ac of spec.align) {
+          if (isF[ar][ac]) continue;
+          for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) setF(ar + r, ac + c, Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0) ? 1 : 0);
+        }
+        for (let i = 8; i < size - 8; i++) { setF(6, i, i % 2 === 0 ? 1 : 0); setF(i, 6, i % 2 === 0 ? 1 : 0); }
+        setF(size - 8, 8, 1);
+        for (let i = 0; i < 9; i++) if (i !== 6) { isF[8][i] = 1; isF[i][8] = 1; }
+        for (let i = 0; i < 8; i++) { isF[8][size - 1 - i] = 1; if (i < 7) isF[size - 1 - i][8] = 1; }
+        let bi = 0, up = true;
+        for (let col = size - 1; col >= 1; col -= 2) {
+          if (col === 6) col--;
+          for (let st = 0; st < size; st++) {
+            const r = up ? size - 1 - st : st;
+            for (let dx = 0; dx < 2; dx++) {
+              const c = col - dx;
+              if (!isF[r][c]) mod[r][c] = (bi < stream.length ? stream[bi++] : 0) ^ (((r + c) % 2 === 0) ? 1 : 0);
+            }
+          }
+          up = !up;
+        }
+        const fmt = [1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0];
+        for (let i = 0; i < 6; i++) setF(8, i, fmt[i]);
+        setF(8, 7, fmt[6]); setF(8, 8, fmt[7]); setF(7, 8, fmt[8]);
+        for (let i = 0; i < 6; i++) setF(5 - i, 8, fmt[9 + i]);
+        for (let i = 0; i < 8; i++) setF(8, size - 1 - i, fmt[14 - i]);
+        for (let i = 0; i < 7; i++) setF(size - 1 - i, 8, fmt[i]);
+        return mod;
+      }
+      function drawToCanvas(canvas, text) {
+        if (!canvas) return;
+        const m = encodeMatrix(text), n = m.length, q = 4, t = n + q * 2, cell = canvas.width / t;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#09090b';
+        for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (m[r][c] === 1) ctx.fillRect(Math.floor((c + q) * cell), Math.floor((r + q) * cell), Math.ceil(cell), Math.ceil(cell));
+      }
+      return { drawToCanvas };
+    })();
+
+    /* =====================================================================
+       2. MULTI-CDN THREE.JS LOADER
+       ===================================================================== */
+    function ensureThreeJsLoaded() {
+      return new Promise((resolve, reject) => {
+        if (typeof window.THREE !== 'undefined') return resolve(window.THREE);
+        const urls = [
+          'https://unpkg.com/three@0.128.0/build/three.min.js',
+          'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'
+        ];
+        let idx = 0;
+        const tryNext = () => {
+          if (typeof window.THREE !== 'undefined') return resolve(window.THREE);
+          if (idx >= urls.length) return reject(new Error('Could not load 3D engine (Three.js). Check internet connection and reload.'));
+          const s = document.createElement('script');
+          s.src = urls[idx++]; s.async = true;
+          s.onload = () => (typeof window.THREE !== 'undefined' ? resolve(window.THREE) : tryNext());
+          s.onerror = tryNext;
+          document.head.appendChild(s);
+        };
+        const p = $id('three-primary-script');
+        if (p) {
+          let done = false;
+          const finish = () => { if (done) return; done = true; typeof window.THREE !== 'undefined' ? resolve(window.THREE) : tryNext(); };
+          p.addEventListener('load', finish);
+          p.addEventListener('error', finish);
+          setTimeout(finish, 1800);
+        } else tryNext();
+      });
+    }
+
+    /* =====================================================================
+       3. DATA: 7 VENUES, 13 THEMES, SKY MODES, SURFACES & PRESETS
+       ===================================================================== */
+    const PLAZA_R = 17.5;
+
+    const OPEN_PLACES = {
+      beach: { name: 'Beachfront Shore', sub: 'Golden sand, turquoise waves & palms', icon: '🏖️', skyTop: '#0284c7', skyMid: '#38bdf8', skyHor: '#fed7aa', fog: 0xbae6fd, ground: 'sand', deck: 'wood' },
+      mountains: { name: 'Alpine Mountains', sub: 'Snow-capped peaks & pine forest', icon: '🏔️', skyTop: '#1e3a8a', skyMid: '#60a5fa', skyHor: '#e0f2fe', fog: 0xdbeafe, ground: 'meadow', deck: 'stone' },
+      hillstation: { name: 'Misty Hill Station', sub: 'Rolling green hills & drifting mist', icon: '⛰️', skyTop: '#0f766e', skyMid: '#5eead4', skyHor: '#fef3c7', fog: 0xccfbf1, ground: 'hills', deck: 'wood' },
+      forest: { name: 'Enchanted Forest Clearing', sub: 'Tall woodland pines & sunbeams', icon: '🌲', skyTop: '#065f46', skyMid: '#34d399', skyHor: '#fef08a', fog: 0xa7f3d0, ground: 'moss', deck: 'stone' },
+      rooftop: { name: 'Luxury Rooftop Terrace', sub: 'High-rise deck, glass rail & skyline', icon: '🏙️', skyTop: '#090d16', skyMid: '#312e81', skyHor: '#f43f5e', fog: 0x1e1b4b, ground: 'city', deck: 'marble' },
+      agriculture: { name: 'Golden Agriculture Fields', sub: 'Crop fields, hay bales & windmill', icon: '🌾', skyTop: '#0369a1', skyMid: '#7dd3fc', skyHor: '#fef08a', fog: 0xfef9c3, ground: 'crops', deck: 'stone' },
+      meadow: { name: 'Lakeside Botanical Meadow', sub: 'Reflective lake & wildflowers', icon: '🌸', skyTop: '#2563eb', skyMid: '#93c5fd', skyHor: '#fbcfe8', fog: 0xe0e7ff, ground: 'meadow', deck: 'wood' }
+    };
+
+    const SKY_MODES = {
+      day: { name: 'Day', icon: '☀️', top: null, mid: null, hor: null, fog: null, amb: 0.65, sun: 0xfffbeb, sunI: 1.05, moon: false, stars: 0 },
+      sunset: { name: 'Sunset', icon: '🌇', top: '#311042', mid: '#e11d48', hor: '#f59e0b', fog: 0xfb7185, amb: 0.48, sun: 0xfb7185, sunI: 0.9, moon: false, stars: 0.25 },
+      night: { name: 'Night Moon', icon: '🌙', top: '#030712', mid: '#0f172a', hor: '#1e1b4b', fog: 0x090d16, amb: 0.34, sun: 0x93c5fd, sunI: 0.45, moon: true, stars: 0.95 },
+      sunrise: { name: 'Sunrise', icon: '🌅', top: '#1e3a8a', mid: '#fb7185', hor: '#fed7aa', fog: 0xfdba74, amb: 0.52, sun: 0xfdba74, sunI: 0.9, moon: false, stars: 0.12 }
+    };
+    const SKY_ORDER = ['day', 'sunset', 'night', 'sunrise', 'auto'];
+
+    const DECOR_THEMES = {
+      proposal: { name: 'Proposal — Noah & Ella', sub: 'Noah kneeling with ring box, Ella & solitaire showcase', icon: '💍', frame: 0xe11d48, mat: 'pink_proposal', fx: 'sparkles', msgBg: ['#fff1f2', '#ffe4e6'], msgBorder: '#e11d48' },
+      marriage: { name: 'Marriage — Homam Fire', sub: 'Sacred Agni Kund, brass kalash & floral arch', icon: '💐', frame: 0xd4af37, mat: 'crimson_gold', fx: 'petals', msgBg: ['#fffdf5', '#fef3c7'], msgBorder: '#d97706' },
+      sangeeth: { name: 'Sangeeth — Disco Stage', sub: 'Mirror disco ball, LED grid, speakers & lasers', icon: '🎶', frame: 0xfbbf24, mat: 'black_gold', fx: 'confetti', msgBg: ['#2e1065', '#4c1d95'], msgBorder: '#f59e0b' },
+      haldi: { name: 'Haldi — Turmeric Tub', sub: 'Haldi tub with yellow water, marigolds & urli', icon: '🌼', frame: 0xd97706, mat: 'ivory_floral', fx: 'petals', msgBg: ['#fef9c3', '#fde047'], msgBorder: '#ea580c' },
+      love: { name: 'Love — Heart Frame', sub: '3D glowing heart frame, rose petals & candles', icon: '❤️', frame: 0xff758f, mat: 'pink_proposal', fx: 'hearts', msgBg: ['#4c0519', '#881337'], msgBorder: '#fb7185' },
+      teddy: { name: 'Teddy Bears & Toys', sub: 'Plush 3D bears, toy blocks & pinwheels', icon: '🧸', frame: 0xf97316, mat: 'ivory_floral', fx: 'confetti', msgBg: ['#fffdf5', '#fef3c7'], msgBorder: '#f97316' },
+      newyear: { name: 'New Year 2027 & Crackers', sub: 'Firing Anar, Chakris, sky fireworks & 2027', icon: '🎆', frame: 0xfbbf24, mat: 'black_gold', fx: 'fireworks', msgBg: ['#090d16', '#1e1b4b'], msgBorder: '#fbbf24' },
+      mehendi: { name: 'Mehendi — Emerald & Henna', sub: 'Emerald canopies, mirrors & bolsters', icon: '🌿', frame: 0xd97706, mat: 'emerald_mehendi', fx: 'sparkles', msgBg: ['#ecfdf5', '#a7f3d0'], msgBorder: '#047857' },
+      party: { name: 'Private Party — VIP Club', sub: 'Disco ball, neon rings & thumping speakers', icon: '🎉', frame: 0xd946ef, mat: 'black_gold', fx: 'confetti', msgBg: ['#09090b', '#1e1b4b'], msgBorder: '#22d3ee' },
+      anniversary: { name: 'Anniversary — Golden Rings', sub: 'Interlocking gold rings & candle circle', icon: '🥂', frame: 0xd4af37, mat: 'ivory_floral', fx: 'sparkles', msgBg: ['#faf5ef', '#f3e8d2'], msgBorder: '#b76e79' },
+      birthday: { name: 'Birthday — 3-Tier Cake', sub: 'Birthday cake, glowing candles & balloons', icon: '🎂', frame: 0xf43f5e, mat: 'pink_proposal', fx: 'confetti', msgBg: ['#fdf2f8', '#fef9c3'], msgBorder: '#ec4899' },
+      temple: { name: 'Temple — Sacred Courtyard', sub: 'Carved pillars, swaying bells, diyas & toran', icon: '🛕', frame: 0xb45309, mat: 'crimson_gold', fx: 'sparkles', msgBg: ['#ffedd5', '#fed7aa'], msgBorder: '#9a3412' },
+      promo: { name: 'Promo Showroom — VIP', sub: 'Gold stanchions, cyan strips & gem display', icon: '🚀', frame: 0xd4af37, mat: 'black_gold', fx: 'sparkles', msgBg: ['#0f172a', '#1e293b'], msgBorder: '#38bdf8' }
+    };
+
+    const BOARD_SURFACES = {
+      ivory_gold: { bg: ['#fffdf5', '#fef3c7'], border: '#d4af37' },
+      midnight_velvet: { bg: ['#090d16', '#1e1b4b'], border: '#fbbf24' },
+      pure_white: { bg: ['#ffffff', '#f4f4f5'], border: '#27272a' },
+      romantic_rose: { bg: ['#fff1f2', '#ffe4e6'], border: '#e11d48' },
+      neon_dark: { bg: ['#05050a', '#170f2e'], border: '#22d3ee' },
+      haldi_yellow: { bg: ['#fef9c3', '#fde047'], border: '#ea580c' },
+      mehendi_green: { bg: ['#ecfdf5', '#a7f3d0'], border: '#047857' },
+      sangeeth_purple: { bg: ['#2e1065', '#4c1d95'], border: '#f59e0b' },
+      temple_sandal: { bg: ['#ffedd5', '#fed7aa'], border: '#9a3412' },
+      champagne_silk: { bg: ['#faf5ef', '#f3e8d2'], border: '#b76e79' },
+      peacock_teal: { bg: ['#042f2e', '#115e59'], border: '#fbbf24' }
+    };
+
+    const BOARD_PRESETS = {
+      proposal: { headline: 'Will You Marry Me?', body: 'You are my best friend and greatest adventure.\nSpend forever with me starting today.', sig: 'Say Yes 💍', headlineColor: '#be123c', bodyColor: '#881337', sigColor: '#b45309', surface: 'romantic_rose', frameStyle: 'classic' },
+      marriage: { headline: 'Wedding Blessings', body: 'Two souls with but a single thought,\ntwo hearts that beat as one.', sig: 'Forever & Always', headlineColor: '#b45309', bodyColor: '#451a03', sigColor: '#881337', surface: 'theme', frameStyle: 'floral_garland' },
+      haldi: { headline: 'Shubh Haldi Ceremony', body: 'May the golden glow of turmeric bring\nendless prosperity & radiant joy!', sig: 'Sunshine & Marigolds', headlineColor: '#9a3412', bodyColor: '#713f12', sigColor: '#ea580c', surface: 'haldi_yellow', frameStyle: 'floral_garland' },
+      sangeeth: { headline: 'Grand Sangeeth Night', body: 'Dance to the rhythm of joy and melody\nbeneath the sparkling disco lights!', sig: 'Let the Music Begin', headlineColor: '#fbbf24', bodyColor: '#f3e8ff', sigColor: '#f472b6', surface: 'sangeeth_purple', frameStyle: 'neon_led' },
+      love: { headline: 'Forever & Always', body: 'From our very first hello to this moment,\nevery memory beats with love.', sig: 'Yours Eternally ♥', headlineColor: '#fb7185', bodyColor: '#ffe4e6', sigColor: '#fda4af', surface: 'romantic_rose', frameStyle: 'classic' },
+      teddy: { headline: 'Cuddles & Smiles!', body: 'Surrounded by plush teddy bears, toys,\nand the sweetest childhood memories.', sig: 'Big Bear Hugs 🧸', headlineColor: '#c2410c', bodyColor: '#431407', sigColor: '#db2777', surface: 'ivory_gold', frameStyle: 'classic' },
+      newyear: { headline: 'Happy New Year 2027!', body: 'May 2027 sparkle with joy, prosperity,\nand unforgettable celebrations!', sig: 'Cheers to 2027 🎆', headlineColor: '#fde047', bodyColor: '#f8fafc', sigColor: '#f472b6', surface: 'midnight_velvet', frameStyle: 'neon_led' },
+      birthday: { headline: 'Happy Birthday!', body: 'Wishing you a year filled with laughter\nand endless unforgettable moments.', sig: 'Make a Wish 🎂', headlineColor: '#db2777', bodyColor: '#312e81', sigColor: '#be185d', surface: 'theme', frameStyle: 'classic' }
+    };
+
+    const PLAQUE_SURFACES = {
+      obsidian_gold: { bg: ['#09090b', '#18181b'], border: '#d4af37' },
+      royal_ivory: { bg: ['#fffdf5', '#fef3c7'], border: '#b45309' },
+      crimson_velvet: { bg: ['#4c0519', '#881337'], border: '#fda4af' },
+      emerald_silk: { bg: ['#022c22', '#065f46'], border: '#fbbf24' },
+      midnight_blue: { bg: ['#0f172a', '#1e1b4b'], border: '#38bdf8' },
+      sandalwood: { bg: ['#ffedd5', '#fed7aa'], border: '#9a3412' }
+    };
+
+    const PAYMENT_CONFIG = {
+      upiId: 'basawojtejendra@oksbi',
+      payeeName: 'Tejendra',
+      amount: '1499',
+      currency: 'INR',
+      note: '3D Open-Air Gallery Unlock',
+      storageKey: 'openair_gallery3d_phonepe_unlock_v2'
+    };
+
+    /* =====================================================================
+       4. GLOBAL APPLICATION STATE (DEFAULT: BEACHFRONT + PROPOSAL)
+       ===================================================================== */
+    let currentVenueKey = 'beach';
+    let currentThemeKey = 'proposal';
+    let currentSkyMode = 'day';
+    let autoSkyTimer = 0, autoSkyIndex = 0;
+    let currentFxMode = 'sparkles';
+
+    const decorState = { fairyLights: true, balloons: false, plants: true, seating: true, groundFog: true };
+    const customFxState = { matStyle: 'pink_proposal', crackersEnabled: false, crackersPalette: 'multi', heartsEnabled: false, heartColor: 'crimson' };
+    const proposalCoupleState = {
+      visible: true,
+      boyName: 'Noah',
+      girlName: 'Ella',
+      speechText: 'will you marry me? 🥺💍',
+      poseOverride: 'auto',
+      activePose: 'propose'
+    };
+    const COUPLE_THEME_LAYOUTS = {
+      proposal: { noah: [-1.05, 0.12, 5.7, Math.PI * 0.5], ella: [1.05, 0.12, 5.7, -Math.PI * 0.5], pose: 'propose', speech: 'will you marry me? 🥺💍' },
+      marriage: { noah: [-0.46, 0.12, 5.65, Math.PI * 0.48], ella: [0.46, 0.12, 5.65, -Math.PI * 0.42], pose: 'mangalsutra', speech: 'With this mangalsutra, forever yours 💛' },
+      sangeeth: { noah: [-0.34, 0.145, 5.4, 0.14], ella: [0.34, 0.145, 5.4, -0.14], pose: 'dance', speech: "Let's dance tonight! 🎶" },
+      haldi: { noah: [-0.32, 0.12, 6.2, 0.16], ella: [0.32, 0.12, 6.2, -0.16], pose: 'admire', speech: 'Golden Haldi vibes! 🌼' },
+      love: { noah: [-0.30, 0.12, 5.4, 0.16], ella: [0.30, 0.12, 5.4, -0.16], pose: 'stand', speech: 'Forever yours ❤️' },
+      teddy: { noah: [-0.32, 0.12, 6.2, 0.15], ella: [0.32, 0.12, 6.2, -0.15], pose: 'admire', speech: 'Big bear hugs! 🧸' },
+      newyear: { noah: [-0.32, 0.12, 5.6, 0.12], ella: [0.32, 0.12, 5.6, -0.12], pose: 'celebrate', speech: 'Happy New Year 2027! 🎆' },
+      mehendi: { noah: [-0.32, 0.12, 5.4, 0.15], ella: [0.32, 0.12, 5.4, -0.15], pose: 'admire', speech: 'So pretty in green 🌿' },
+      party: { noah: [-0.34, 0.145, 5.4, 0.14], ella: [0.34, 0.145, 5.4, -0.14], pose: 'dance', speech: 'Party time! 🎉' },
+      anniversary: { noah: [-0.30, 0.12, 5.6, 0.15], ella: [0.30, 0.12, 5.6, -0.15], pose: 'stand', speech: 'Happy Anniversary! 🥂' },
+      birthday: { noah: [-0.32, 0.12, 6.1, 0.14], ella: [0.32, 0.12, 6.1, -0.14], pose: 'celebrate', speech: 'Make a wish! 🎂' },
+      temple: { noah: [-0.30, 0.12, 5.2, 0.14], ella: [0.30, 0.12, 5.2, -0.14], pose: 'stand', speech: 'Blessed together 🛕' },
+      promo: { noah: [-0.32, 0.12, 5.8, 0.14], ella: [0.32, 0.12, 5.8, -0.14], pose: 'admire', speech: 'Welcome to our showcase! 🚀' }
+    };
+    const boardState = {
+      headline: 'Will You Marry Me?', headlineFont: 'Georgia, serif', headlineSize: 112, headlineColor: '#be123c',
+      body: 'You are my best friend and greatest adventure.\nSpend forever with me starting today.', bodyFont: 'system-ui, sans-serif', bodySize: 54, bodyColor: '#881337',
+      sig: 'Say Yes 💍', sigFont: "'Brush Script MT', cursive", sigSize: 70, sigColor: '#b45309',
+      frameStyle: 'classic', surface: 'romantic_rose'
+    };
+
+    let paymentUnlockState = { unlocked: false, pin: '', utr: '' };
+    let qrFixedAmountMode = true;
+
+    let scene = null, camera = null, renderer = null, clock = null, raycaster = null, pointerNDC = null, velocity = null;
+    let skyDome = null, groundMesh = null, plazaMesh = null, ambientLight = null, sunLight = null, moonGroup = null, starField = null;
+    let venueDecorGroup = null, themeDecorGroup = null, fireworkGroup = null, welcomeMatGroup = null, fogGroup = null, heartFxGroup = null;
+    let boardFrameDecorGroup = null, boardCanvasMesh = null, particleSystem = null;
+
+    const decorGroups = {};
+    const artworks = [];
+    const clickableMeshes = [];
+    const sceneFrames = [];
+    let activeArtworkIndex = -1;
+
+    let activeVenueAnim = { oceanMesh: null, windmillBlades: null, swayingTrees: [] };
+    let activeThemeAnim = { homaFlames: [], homaLight: null, discoBall: null, ledTiles: [], wooferCones: [], lasers: [], pulsingHearts: [], rotatingPedestal: null, pinwheels: [], teddyBears: [], candleFlames: [], balloons: [], swayingBells: [], anarCones: [], chakriSpinners: [], proposalCouple: null };
+    let activeFireworks = [], fireworkTimer = 0, particleVelocities = [], fogClouds = [], floatingHearts = [];
+
+    const moveState = { forward: false, backward: false, left: false, right: false };
+    const analogInput = { x: 0, y: 0 };
+    let targetYaw = 0, targetPitch = 0, currentYaw = 0, currentPitch = 0;
+    let isAutoWalking = false, autoWalkT = 0;
+    let lookPointerId = null, pointerDownPos = { x: 0, y: 0 }, lastPointerPos = { x: 0, y: 0 };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = $id('toast'); if (!el) return;
+      el.textContent = msg; el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    function copyTextSafe(text, msg) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) {}
+      if (msg) showToast(msg);
+    }
+
+    function isModalOpen() {
+      const ids = ['lightbox-modal', 'message-modal', 'payment-modal', 'help-overlay'];
+      return ids.some(id => { const el = $id(id); return el && el.classList.contains('open'); });
+    }
+
+    /* =====================================================================
+       5. PROCEDURAL TEXTURES (SKY, GROUND, DECK, PLAQUES, MESSAGE BOARD)
+       ===================================================================== */
+    function createSkyTexture(topHex, midHex, horHex) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 512);
+      g.addColorStop(0, topHex); g.addColorStop(0.45, midHex); g.addColorStop(0.56, horHex); g.addColorStop(1, horHex);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      for (let i = 0; i < 14; i++) {
+        ctx.beginPath(); ctx.ellipse((i * 93) % 512, 90 + (i * 41) % 120, 48, 12, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; return tex;
+    }
+
+    function createGroundTexture(type) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      if (type === 'sand') { ctx.fillStyle = '#f5deb3'; ctx.fillRect(0, 0, 512, 512); }
+      else if (type === 'hills') { ctx.fillStyle = '#15803d'; ctx.fillRect(0, 0, 512, 512); for (let y = 0; y < 512; y += 32) { ctx.fillStyle = '#16a34a'; ctx.fillRect(0, y, 512, 14); } }
+      else if (type === 'moss') { ctx.fillStyle = '#14532d'; ctx.fillRect(0, 0, 512, 512); }
+      else if (type === 'city') {
+        ctx.fillStyle = '#090d16'; ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = 'rgba(56,189,248,0.18)';
+        for (let g = 0; g <= 512; g += 64) { ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, 512); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(512, g); ctx.stroke(); }
+      } else if (type === 'crops') {
+        const cols = ['#65a30d', '#eab308', '#4d7c0f', '#ca8a04'];
+        for (let i = 0; i < 8; i++) { ctx.fillStyle = cols[i % 4]; ctx.fillRect(0, i * 64, 512, 64); }
+      } else {
+        ctx.fillStyle = '#16a34a'; ctx.fillRect(0, 0, 512, 512);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(16, 16);
+      return tex;
+    }
+
+    function createDeckTexture(type) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      if (type === 'wood') {
+        const cols = ['#b48356', '#a47148', '#c39366', '#96653d'];
+        for (let r = 0; r < 16; r++) { ctx.fillStyle = cols[r % 4]; ctx.fillRect(0, r * 32, 512, 30); }
+      } else if (type === 'marble') {
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = 'rgba(251,191,36,0.28)';
+        for (let x = 0; x <= 512; x += 128) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, x); ctx.lineTo(512, x); ctx.stroke(); }
+      } else {
+        ctx.fillStyle = '#e7e5e4'; ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = 'rgba(87,83,78,0.25)';
+        for (let x = 0; x <= 512; x += 128) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, x); ctx.lineTo(512, x); ctx.stroke(); }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(5, 5);
+      return tex;
+    }
+
+    function drawPlaqueCanvas(canvas, art) {
+      if (!canvas) return;
+      const w = canvas.width, h = canvas.height, ctx = canvas.getContext('2d');
+      const surf = PLAQUE_SURFACES[art.plaqueBg] || PLAQUE_SURFACES.obsidian_gold;
+      const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, surf.bg[0]); g.addColorStop(1, surf.bg[1]);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = surf.border; ctx.lineWidth = 6; ctx.strokeRect(10, 10, w - 20, h - 20);
+      ctx.fillStyle = art.titleColor || '#fde68a'; ctx.font = 'bold 34px Georgia, serif'; ctx.textAlign = 'center';
+      ctx.fillText(art.title || 'Cherished Memory', w * 0.5, 58, w - 50);
+      ctx.fillStyle = art.descColor || '#f4f4f5'; ctx.font = '500 24px system-ui, sans-serif';
+      const words = (art.desc || '').replace(/\n/g, ' ').split(' ');
+      const lines = []; let cur = '';
+      for (const word of words) {
+        const test = cur ? cur + ' ' + word : word;
+        if (ctx.measureText(test).width > w - 60 && cur) { lines.push(cur); cur = word; } else cur = test;
+      }
+      if (cur) lines.push(cur);
+      lines.slice(0, 3).forEach((ln, i) => ctx.fillText(ln, w * 0.5, 114 + i * 32, w - 50));
+    }
+
+    function refreshFramePlaque(idx) {
+      const art = artworks[idx]; if (!art || !art.plaqueMesh) return;
+      const c = document.createElement('canvas'); c.width = 640; c.height = 220;
+      drawPlaqueCanvas(c, art);
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      if (art.plaqueMesh.material.map) art.plaqueMesh.material.map.dispose();
+      art.plaqueMesh.material.map = tex; art.plaqueMesh.material.emissiveMap = tex; art.plaqueMesh.material.needsUpdate = true;
+      if (idx === activeArtworkIndex) drawPlaqueCanvas($id('plaque-preview-canvas'), art);
+    }
+
+    function drawAdjustedPhoto(canvas, art) {
+      if (!canvas) return;
+      const w = canvas.width, h = canvas.height, ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#09090b'; ctx.fillRect(0, 0, w, h);
+      const img = art.sourceImg; if (!img || !img.width || !img.height) return;
+      const ir = img.width / img.height, cr = w / h;
+      let bw, bh;
+      if ((art.fitMode || 'fit') === 'fill') {
+        if (ir > cr) { bh = h; bw = h * ir; } else { bw = w; bh = w / ir; }
+      } else {
+        if (ir > cr) { bw = w; bh = w / ir; } else { bh = h; bw = h * ir; }
+      }
+      const z = Math.max(0.4, Math.min(3.0, Number(art.zoom) || 1.0));
+      const dw = bw * z, dh = bh * z;
+      ctx.drawImage(img, (w - dw) * 0.5 + ((Number(art.panX) || 0) / 100) * (w * 0.5), (h - dh) * 0.5 + ((Number(art.panY) || 0) / 100) * (h * 0.5), dw, dh);
+    }
+
+    function refreshFramePhoto(idx) {
+      const art = artworks[idx]; if (!art || !art.sourceImg) return;
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 768;
+      drawAdjustedPhoto(c, art);
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      if (art.mesh.material.map) art.mesh.material.map.dispose();
+      art.mesh.material.map = tex; art.mesh.material.emissiveMap = tex; art.mesh.material.needsUpdate = true;
+      art.dataUrl = c.toDataURL('image/jpeg', 0.84);
+      if (idx === activeArtworkIndex) {
+        drawAdjustedPhoto($id('photo-crop-preview-canvas'), art);
+        const ro = $id('photo-zoom-readout');
+        if (ro) ro.textContent = `${(Number(art.zoom) || 1).toFixed(2)}x • ${(art.fitMode || 'fit') === 'fill' ? 'Fill' : 'Fit'}`;
+      }
+    }
+
+    function drawMessageBoard(canvas) {
+      if (!canvas) return;
+      const w = canvas.width, h = canvas.height, s = w / 1840, ctx = canvas.getContext('2d');
+      const theme = DECOR_THEMES[currentThemeKey] || DECOR_THEMES.proposal;
+      const surf = (boardState.surface !== 'theme' && BOARD_SURFACES[boardState.surface])
+        ? BOARD_SURFACES[boardState.surface]
+        : { bg: theme.msgBg, border: theme.msgBorder };
+      const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, surf.bg[0]); g.addColorStop(1, surf.bg[1]);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = surf.border; ctx.lineWidth = 14 * s; ctx.strokeRect(42 * s, 42 * s, w - 84 * s, h - 84 * s);
+      ctx.lineWidth = 4 * s; ctx.strokeRect(68 * s, 68 * s, w - 136 * s, h - 136 * s);
+
+      ctx.fillStyle = boardState.headlineColor || '#be123c';
+      ctx.font = `700 ${(Number(boardState.headlineSize) || 112) * s}px ${boardState.headlineFont || 'Georgia, serif'}`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(boardState.headline || 'Welcome', w * 0.5, 220 * s, w - 220 * s);
+
+      ctx.fillStyle = boardState.bodyColor || '#881337';
+      const bs = (Number(boardState.bodySize) || 54) * s;
+      ctx.font = `500 ${bs}px ${boardState.bodyFont || 'system-ui, sans-serif'}`;
+      const lines = (boardState.body || '').split('\n').slice(0, 5);
+      const startY = 550 * s - ((lines.length - 1) * bs * 1.4) / 2;
+      lines.forEach((ln, i) => ctx.fillText(ln, w * 0.5, startY + i * bs * 1.4, w - 260 * s));
+
+      ctx.fillStyle = boardState.sigColor || '#b45309';
+      ctx.font = `600 ${(Number(boardState.sigSize) || 70) * s}px ${boardState.sigFont || "'Brush Script MT', cursive"}`;
+      ctx.fillText(boardState.sig || '', w * 0.5, 895 * s, w - 240 * s);
+    }
+
+    function rebuild3DBoardFrame() {
+      if (!boardFrameDecorGroup) return;
+      while (boardFrameDecorGroup.children.length > 0) boardFrameDecorGroup.remove(boardFrameDecorGroup.children[0]);
+      const fw = 4.6, fh = 2.7, fd = 0.14;
+      const st = boardState.frameStyle || 'classic';
+      const theme = DECOR_THEMES[currentThemeKey] || DECOR_THEMES.proposal;
+      const surf = (boardState.surface !== 'theme' && BOARD_SURFACES[boardState.surface]) ? BOARD_SURFACES[boardState.surface] : { border: theme.msgBorder };
+
+      if (st === 'neon_led') {
+        boardFrameDecorGroup.add(new THREE.Mesh(new THREE.BoxGeometry(fw + 0.1, fh + 0.1, fd), new THREE.MeshStandardMaterial({ color: 0x09090b })));
+        const nm = new THREE.MeshBasicMaterial({ color: new THREE.Color(surf.border || '#22d3ee') });
+        const top = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.16, 0.06, 0.06), nm); top.position.set(0, fh / 2 + 0.05, 0.08);
+        const bot = top.clone(); bot.position.y = -fh / 2 - 0.05;
+        boardFrameDecorGroup.add(top, bot);
+      } else if (st === 'royal_arch') {
+        const gm = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.85, roughness: 0.22 });
+        boardFrameDecorGroup.add(new THREE.Mesh(new THREE.BoxGeometry(fw + 0.16, fh + 0.16, fd), gm));
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 10, 28, Math.PI), gm);
+        arch.position.set(0, fh / 2 + 0.05, 0.05); boardFrameDecorGroup.add(arch);
+      } else if (st === 'floral_garland') {
+        boardFrameDecorGroup.add(new THREE.Mesh(new THREE.BoxGeometry(fw, fh, fd), new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.6, roughness: 0.3 })));
+        const fg = new THREE.DodecahedronGeometry(0.11, 0);
+        const fCols = [0xf97316, 0xfacc15, 0xe11d48, 0x16a34a];
+        for (let i = 0; i <= 20; i++) {
+          const x = -fw / 2 + (i / 20) * fw;
+          const m = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ color: fCols[i % 4] }));
+          m.position.set(x, fh / 2 + 0.04, 0.09); boardFrameDecorGroup.add(m);
+        }
+      } else {
+        const col = st === 'carved_rosewood' ? 0x3b1810 : theme.frame;
+        boardFrameDecorGroup.add(new THREE.Mesh(new THREE.BoxGeometry(fw, fh, fd), new THREE.MeshStandardMaterial({ color: col, metalness: 0.45, roughness: 0.35 })));
+      }
+    }
+
+    function refreshMessageBoard() {
+      if (boardCanvasMesh) {
+        const c = document.createElement('canvas'); c.width = 1840; c.height = 1080;
+        drawMessageBoard(c);
+        const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+        if (boardCanvasMesh.material.map) boardCanvasMesh.material.map.dispose();
+        boardCanvasMesh.material.map = tex; boardCanvasMesh.material.emissiveMap = tex; boardCanvasMesh.material.needsUpdate = true;
+        rebuild3DBoardFrame();
+      }
+      drawMessageBoard($id('message-preview-canvas'));
+    }
+
+    function makePlaceholderArt(idx) {
+      const titles = [
+        'Sunset Horizon', 'Sacred Beginnings', 'Ocean Breeze', 'Mountain Summit',
+        'Chromatic Joy', 'Botanical Whisper', 'Starlight Drift', 'Misty Valley',
+        'Golden Harvest', 'Floral Archway', 'Crimson Heartbeat', 'Pure Serenity',
+        'Emerald Canopy', 'Twilight Rooftop'
+      ];
+      const pals = [['#1e1b4b','#e11d48','#fde047'],['#0284c7','#38bdf8','#fed7aa'],['#064e3b','#10b981','#fef08a'],['#4c0519','#f472b6','#fbbf24']];
+      const p = pals[idx % 4];
+      const c = document.createElement('canvas'); c.width = 800; c.height = 600;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 800, 600); g.addColorStop(0, p[0]); g.addColorStop(0.55, p[1]); g.addColorStop(1, p[2]);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 800, 600);
+      ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(400, 270, 145, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 42px Georgia, serif'; ctx.textAlign = 'center';
+      ctx.fillText(titles[idx % titles.length], 400, 275);
+      ctx.font = '22px system-ui, sans-serif'; ctx.fillText('Tap Easel to Upload Your Photo', 400, 335);
+      return { title: titles[idx % titles.length], desc: 'Tap this outdoor easel to upload your photo and personalize the plaque.', canvas: c, dataUrl: c.toDataURL('image/jpeg', 0.84) };
+    }
+
+    /* =====================================================================
+       6. CUSTOM FX BUILDERS (WELCOME MAT, GROUND FOG, 3D HEARTS, CRACKERS)
+       ===================================================================== */
+    function makeHeartGeo(sc = 1) {
+      const s = new THREE.Shape();
+      s.moveTo(0, -0.32 * sc);
+      s.bezierCurveTo(0.42 * sc, -0.04 * sc, 0.48 * sc, 0.38 * sc, 0.2 * sc, 0.44 * sc);
+      s.bezierCurveTo(0.05 * sc, 0.46 * sc, 0, 0.3 * sc, 0, 0.25 * sc);
+      s.bezierCurveTo(0, 0.3 * sc, -0.05 * sc, 0.46 * sc, -0.2 * sc, 0.44 * sc);
+      s.bezierCurveTo(-0.48 * sc, 0.38 * sc, -0.42 * sc, -0.04 * sc, 0, -0.32 * sc);
+      const g = new THREE.ExtrudeGeometry(s, { depth: 0.08 * sc, bevelEnabled: true, bevelSegments: 2, bevelSize: 0.03 * sc, bevelThickness: 0.03 * sc });
+      g.center(); return g;
+    }
+
+    function rebuildWelcomeMat() {
+      if (!welcomeMatGroup) return;
+      while (welcomeMatGroup.children.length > 0) welcomeMatGroup.remove(welcomeMatGroup.children[0]);
+      if (customFxState.matStyle === 'none') return;
+      const styles = {
+        crimson_gold: { bg: 0x9f1239, trim: 0xd4af37 },
+        ivory_floral: { bg: 0xfef3c7, trim: 0xf97316 },
+        emerald_mehendi: { bg: 0x065f46, trim: 0xfbbf24 },
+        pink_proposal: { bg: 0xbe185d, trim: 0xfda4af },
+        black_gold: { bg: 0x111827, trim: 0xfbbf24 }
+      };
+      const st = styles[customFxState.matStyle] || styles.pink_proposal;
+      const mat = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 13.8), new THREE.MeshStandardMaterial({ color: st.bg, roughness: 0.85 }));
+      mat.rotation.x = -Math.PI / 2; mat.position.set(0, 0.135, 6.2); welcomeMatGroup.add(mat);
+      const trimMat = new THREE.MeshStandardMaterial({ color: st.trim, roughness: 0.3, metalness: 0.78 });
+      [-1.56, 1.56].forEach(tx => {
+        const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 13.8), trimMat);
+        strip.rotation.x = -Math.PI / 2; strip.position.set(tx, 0.14, 6.2); welcomeMatGroup.add(strip);
+      });
+    }
+
+    function rebuildGroundFog() {
+      if (!fogGroup) return;
+      while (fogGroup.children.length > 0) fogGroup.remove(fogGroup.children[0]);
+      fogClouds = [];
+      if (!decorState.groundFog) return;
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d'), g = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+      g.addColorStop(0, 'rgba(255,255,255,0.42)'); g.addColorStop(0.55, 'rgba(226,232,240,0.18)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+      const fTex = new THREE.CanvasTexture(c);
+      for (let i = 0; i < 18; i++) {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: fTex, transparent: true, opacity: 0.42, depthWrite: false }));
+        const bx = (Math.random() - 0.5) * 14, bz = 1.5 + Math.random() * 12.5;
+        sp.position.set(bx, 0.48 + Math.random() * 0.25, bz);
+        const sc = 4.2 + Math.random() * 3.0;
+        sp.scale.set(sc, sc * 0.35, 1);
+        sp.userData = { baseX: bx, phase: Math.random() * Math.PI * 2 };
+        fogGroup.add(sp); fogClouds.push(sp);
+      }
+    }
+
+    function rebuildHeartFx() {
+      if (!heartFxGroup) return;
+      while (heartFxGroup.children.length > 0) heartFxGroup.remove(heartFxGroup.children[0]);
+      floatingHearts = [];
+      if (!customFxState.heartsEnabled) return;
+      const palettes = {
+        crimson: [0xe11d48, 0xbe123c, 0xf43f5e],
+        rose: [0xf472b6, 0xfb7185, 0xfda4af],
+        gold: [0xfbbf24, 0xfde047, 0xd97706],
+        white: [0xffffff, 0xfef2f2, 0xe2e8f0],
+        rainbow: [0xf43f5e, 0xfacc15, 0x38bdf8, 0xa855f7, 0x34d399]
+      };
+      const cols = palettes[customFxState.heartColor] || palettes.crimson;
+      const geo = makeHeartGeo(0.42);
+      for (let i = 0; i < 24; i++) {
+        const col = cols[i % cols.length];
+        const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.68, roughness: 0.25 }));
+        const bx = (Math.random() - 0.5) * 18, bz = -6 + Math.random() * 18;
+        m.position.set(bx, 0.8 + Math.random() * 5.2, bz);
+        m.userData = { baseX: bx, speed: 0.55 + Math.random() * 0.45, phase: Math.random() * Math.PI * 2 };
+        heartFxGroup.add(m); floatingHearts.push(m);
+      }
+    }
+
+    function getCrackersPalette() {
+      if (customFxState.crackersPalette === 'gold') return [0xfde047, 0xfbbf24, 0xf59e0b, 0xfffbeb];
+      if (customFxState.crackersPalette === 'neon') return [0x22d3ee, 0xe879f9, 0x34d399, 0xfacc15];
+      if (customFxState.crackersPalette === 'rose') return [0xf43f5e, 0xfb7185, 0xfda4af, 0xfef08a];
+      return [0xfde047, 0xf43f5e, 0x22d3ee, 0xe879f9, 0x34d399];
+    }
+
+    function spawnBurst(bx, by, bz, col) {
+      if (!fireworkGroup) return;
+      const count = 64, pos = new Float32Array(count * 3), vels = [];
+      for (let i = 0; i < count; i++) {
+        pos[i * 3] = bx; pos[i * 3 + 1] = by; pos[i * 3 + 2] = bz;
+        const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1), sp = 4 + Math.random() * 5;
+        vels.push({ vx: Math.sin(ph) * Math.cos(th) * sp, vy: Math.cos(ph) * sp, vz: Math.sin(ph) * Math.sin(th) * sp });
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: col, size: 0.36, transparent: true, opacity: 1, blending: THREE.AdditiveBlending }));
+      fireworkGroup.add(pts); activeFireworks.push({ pts, vels, age: 0, maxAge: 1.4 });
+    }
+
+    function launchSalvo(n = 4) {
+      const cols = getCrackersPalette();
+      for (let i = 0; i < n; i++) {
+        setTimeout(() => spawnBurst((Math.random() - 0.5) * 24, 12 + Math.random() * 6, -12 - Math.random() * 14, cols[i % cols.length]), i * 240);
+      }
+    }
+
+    function syncCrackersButtonVisibility() {
+      const show = currentThemeKey === 'newyear' || customFxState.crackersEnabled || currentFxMode === 'fireworks';
+      const fireBtn = $id('btn-fire-crackers'); if (fireBtn) fireBtn.classList.toggle('hidden', !show);
+      const cBtn = $id('btn-toggle-crackers-fx');
+      if (cBtn) { cBtn.textContent = customFxState.crackersEnabled ? '🎆 Crackers: ON' : '🎆 Crackers: OFF'; cBtn.classList.toggle('active-emerald', customFxState.crackersEnabled); }
+      const hBtn = $id('btn-toggle-heart-fx');
+      if (hBtn) { hBtn.textContent = customFxState.heartsEnabled ? '❤️ 3D Floating Hearts: ON' : '❤️ 3D Floating Hearts: OFF'; hBtn.classList.toggle('active-emerald', customFxState.heartsEnabled); }
+      const cpBtn = $id('btn-toggle-couple');
+      if (cpBtn) { cpBtn.textContent = proposalCoupleState.visible ? '💑 Couple: ON' : '💑 Couple: OFF'; cpBtn.classList.toggle('active-emerald', proposalCoupleState.visible); }
+    }
+
+    /* =====================================================================
+       6B. NOAH & ELLA 3D BUILDER (THEME-AWARE POSITIONS & POSES)
+       ===================================================================== */
+    function makeNameTagSprite(name, dotColor) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 72;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = 'rgba(24, 24, 32, 0.88)';
+      drawRoundRect(ctx, 20, 12, 216, 48, 24);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = dotColor;
+      ctx.beginPath(); ctx.arc(56, 36, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 26px system-ui, sans-serif';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(name || 'Guest', 74, 37, 145);
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+      sp.scale.set(1.2, 0.34, 1);
+      return sp;
+    }
+
+    function makeSpeechBubbleSprite(text) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+      drawRoundRect(ctx, 16, 12, 480, 82, 28);
+      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(240, 94); ctx.lineTo(256, 118); ctx.lineTo(272, 94); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#1f2937'; ctx.font = 'bold 30px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text || 'will you marry me? 🥺💍', 256, 53, 440);
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+      sp.scale.set(2.3, 0.58, 1);
+      return sp;
+    }
+
+    function applyCouplePose(pc, pose) {
+      if (!pc) return;
+      proposalCoupleState.activePose = pose;
+      const p = pose === 'propose' ? 'propose' : pose;
+
+      if (p === 'propose') {
+        pc.nTorso.position.set(0, 0.88, 0.08); pc.nTorso.rotation.set(0.12, 0, 0);
+        pc.nHead.rotation.set(-0.16, 0, 0);
+        pc.nLegL.hip.position.set(-0.12, 0.56, 0); pc.nLegL.hip.rotation.x = -1.25; pc.nLegL.knee.rotation.x = 1.25;
+        pc.nLegR.hip.position.set(0.12, 0.56, 0); pc.nLegR.hip.rotation.x = 0.08; pc.nLegR.knee.rotation.x = 1.48;
+        pc.nArmL.rotation.set(-1.18, 0, -0.18); pc.nArmR.rotation.set(-1.18, 0, 0.18);
+        pc.ringBox.visible = true;
+        if (pc.mangalsutra) pc.mangalsutra.visible = false;
+        pc.noahTag.position.y = 1.98; pc.noahSpeech.position.y = 2.42;
+
+        pc.eTorso.position.set(0, 1.05, 0); pc.eTorso.rotation.set(0.08, 0, 0);
+        pc.eHead.rotation.set(0.16, 0, 0);
+        pc.eArmL.rotation.set(-1.75, 0.3, -0.35); pc.eArmR.rotation.set(-1.75, -0.3, 0.35);
+        if (pc.eLegL) { pc.eLegL.hip.position.set(-0.1, 0.78, 0); pc.eLegL.hip.rotation.set(0, 0, 0); pc.eLegL.knee.rotation.set(0, 0, 0); }
+        if (pc.eLegR) { pc.eLegR.hip.position.set(0.1, 0.78, 0); pc.eLegR.hip.rotation.set(0, 0, 0); pc.eLegR.knee.rotation.set(0, 0, 0); }
+        if (pc.ellaCushion) pc.ellaCushion.visible = false;
+        pc.ellaTag.position.y = 2.15;
+      } else if (p === 'mangalsutra') {
+        // Noah standing in the exact same position, leaning gently forward tying golden mangalsutra around Ella's neck
+        pc.nTorso.position.set(0, 1.08, 0.06); pc.nTorso.rotation.set(0.16, 0, 0);
+        pc.nHead.rotation.set(0.12, 0, 0);
+        pc.nLegL.hip.position.set(-0.12, 0.78, 0); pc.nLegL.hip.rotation.x = 0; pc.nLegL.knee.rotation.x = 0;
+        pc.nLegR.hip.position.set(0.12, 0.78, 0); pc.nLegR.hip.rotation.x = 0; pc.nLegR.knee.rotation.x = 0;
+        pc.nArmL.rotation.set(-1.38, -0.22, -0.16); pc.nArmR.rotation.set(-1.38, 0.22, 0.16);
+        pc.ringBox.visible = false;
+        if (pc.mangalsutra) pc.mangalsutra.visible = true;
+        pc.noahTag.position.y = 2.24; pc.noahSpeech.position.y = 2.68;
+
+        // Ella in a graceful seated position on a low decorative wedding cushion/peetha mat
+        pc.eTorso.position.set(0, 0.62, 0.02); pc.eTorso.rotation.set(0.08, 0, 0);
+        pc.eHead.rotation.set(0.24, 0, 0);
+        pc.eArmL.rotation.set(-0.92, 0.36, -0.24); pc.eArmR.rotation.set(-0.92, -0.36, 0.24);
+        if (pc.eLegL) {
+          pc.eLegL.hip.position.set(-0.11, 0.34, 0.04);
+          pc.eLegL.hip.rotation.set(-1.42, 0.12, 0);
+          pc.eLegL.knee.rotation.set(1.48, 0, 0);
+        }
+        if (pc.eLegR) {
+          pc.eLegR.hip.position.set(0.11, 0.34, 0.04);
+          pc.eLegR.hip.rotation.set(-1.42, -0.12, 0);
+          pc.eLegR.knee.rotation.set(1.48, 0, 0);
+        }
+        if (pc.ellaCushion) pc.ellaCushion.visible = true;
+        pc.ellaTag.position.y = 1.72;
+      } else {
+        // Standing legs for stand, admire, dance, celebrate
+        pc.nTorso.position.set(0, 1.05, 0); pc.nTorso.rotation.set(0, 0, 0);
+        pc.nHead.rotation.set(0, 0, 0);
+        pc.nLegL.hip.position.set(-0.12, 0.78, 0); pc.nLegL.hip.rotation.x = 0; pc.nLegL.knee.rotation.x = 0;
+        pc.nLegR.hip.position.set(0.12, 0.78, 0); pc.nLegR.hip.rotation.x = 0; pc.nLegR.knee.rotation.x = 0;
+        pc.ringBox.visible = false;
+        if (pc.mangalsutra) pc.mangalsutra.visible = false;
+        pc.noahTag.position.y = 2.15; pc.noahSpeech.position.y = 2.58;
+        pc.ellaTag.position.y = 2.15;
+
+        pc.eTorso.position.set(0, 1.05, 0); pc.eTorso.rotation.set(0, 0, 0);
+        pc.eHead.rotation.set(0, 0, 0);
+        if (pc.eLegL) { pc.eLegL.hip.position.set(-0.1, 0.78, 0); pc.eLegL.hip.rotation.set(0, 0, 0); pc.eLegL.knee.rotation.set(0, 0, 0); }
+        if (pc.eLegR) { pc.eLegR.hip.position.set(0.1, 0.78, 0); pc.eLegR.hip.rotation.set(0, 0, 0); pc.eLegR.knee.rotation.set(0, 0, 0); }
+        if (pc.ellaCushion) pc.ellaCushion.visible = false;
+
+        if (p === 'celebrate') {
+          pc.nArmL.rotation.set(-0.15, 0, 2.55); pc.nArmR.rotation.set(-0.15, 0, -2.55);
+          pc.eArmL.rotation.set(-0.15, 0, 2.45); pc.eArmR.rotation.set(-0.15, 0, -2.45);
+        } else if (p === 'dance') {
+          pc.nArmL.rotation.set(-0.85, 0, 0.6); pc.nArmR.rotation.set(-0.85, 0, -0.6);
+          pc.eArmL.rotation.set(-0.95, 0, 0.55); pc.eArmR.rotation.set(-0.95, 0, -0.55);
+        } else if (p === 'admire') {
+          pc.nArmL.rotation.set(0, 0, 0.14); pc.nArmR.rotation.set(-0.35, 0, -0.2);
+          pc.eArmL.rotation.set(-0.3, 0, 0.2); pc.eArmR.rotation.set(0, 0, -0.14);
+        } else {
+          pc.nArmL.rotation.set(0, 0, 0.14); pc.nArmR.rotation.set(0, 0, -0.14);
+          pc.eArmL.rotation.set(0, 0, 0.12); pc.eArmR.rotation.set(0, 0, -0.12);
+        }
+      }
+    }
+
+    function buildNoahAndElla(themeKey) {
+      const layout = COUPLE_THEME_LAYOUTS[themeKey] || COUPLE_THEME_LAYOUTS.proposal;
+      const effectivePose = (proposalCoupleState.poseOverride && proposalCoupleState.poseOverride !== 'auto')
+        ? proposalCoupleState.poseOverride
+        : layout.pose;
+      proposalCoupleState.speechText = layout.speech;
+      const speechInput = $id('input-noah-speech');
+      if (speechInput) speechInput.value = layout.speech;
+
+      const group = new THREE.Group();
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf4ccb6, roughness: 0.65 });
+      const hairDarkMat = new THREE.MeshStandardMaterial({ color: 0x261c18, roughness: 0.85 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: 0xfafaf9, roughness: 0.7 });
+      const oliveVestMat = new THREE.MeshStandardMaterial({ color: 0x55603c, roughness: 0.75 });
+      const khakiMat = new THREE.MeshStandardMaterial({ color: 0xc2a878, roughness: 0.8 });
+      const brownShoeMat = new THREE.MeshStandardMaterial({ color: 0x5c3824, roughness: 0.6 });
+      const ellaPantsMat = new THREE.MeshStandardMaterial({ color: 0x4f5b3a, roughness: 0.8 });
+      const darkShoeMat = new THREE.MeshStandardMaterial({ color: 0x2b2826, roughness: 0.7 });
+      const ringBoxMat = new THREE.MeshStandardMaterial({ color: 0x9f1239, roughness: 0.5 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9, roughness: 0.2 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1a1412 });
+      const blushMat = new THREE.MeshBasicMaterial({ color: 0xfda4af, transparent: true, opacity: 0.55 });
+
+      const makeArm = () => {
+        const g = new THREE.Group();
+        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.48, 12), shirtMat); sleeve.position.y = -0.2; g.add(sleeve);
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), skinMat); hand.position.y = -0.46; g.add(hand);
+        return g;
+      };
+      const makeLeg = (pantMat, shoeMat) => {
+        const hip = new THREE.Group();
+        const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.08, 0.48, 12), pantMat); thigh.position.y = -0.24; hip.add(thigh);
+        const knee = new THREE.Group(); knee.position.y = -0.46;
+        const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.068, 0.44, 12), pantMat); calf.position.y = -0.22; knee.add(calf);
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.09, 0.24), shoeMat); shoe.position.set(0, -0.45, 0.05); knee.add(shoe);
+        hip.add(knee);
+        return { hip, knee };
+      };
+
+      // --- NOAH ---
+      const noah = new THREE.Group();
+      noah.position.set(layout.noah[0], layout.noah[1], layout.noah[2]);
+      noah.rotation.y = layout.noah[3];
+
+      const nTorso = new THREE.Group();
+      nTorso.add(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.58, 0.26), oliveVestMat));
+      for (let b = -1; b <= 1; b++) {
+        const btn = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), goldMat);
+        btn.position.set(0, b * 0.12 - 0.02, 0.14); nTorso.add(btn);
+      }
+      const nCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.08, 12), shirtMat); nCollar.position.set(0, 0.31, 0); nTorso.add(nCollar);
+
+      const nHead = new THREE.Group(); nHead.position.set(0, 0.54, 0);
+      nHead.add(new THREE.Mesh(new THREE.SphereGeometry(0.21, 20, 20), skinMat));
+      const nHair = new THREE.Mesh(new THREE.SphereGeometry(0.225, 18, 18, 0, Math.PI * 2, 0, Math.PI * 0.62), hairDarkMat);
+      nHair.position.set(0, 0.04, -0.02); nHead.add(nHair);
+      for (let i = 0; i < 6; i++) {
+        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 6), hairDarkMat);
+        tuft.position.set(-0.12 + i * 0.05, 0.18, 0.12); tuft.rotation.x = 0.7; nHead.add(tuft);
+      }
+      [-0.06, 0.06].forEach(ex => {
+        const e = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), eyeMat); e.position.set(ex, 0.01, 0.19); nHead.add(e);
+        const bl = new THREE.Mesh(new THREE.CircleGeometry(0.032, 8), blushMat); bl.position.set(ex * 1.4, -0.04, 0.195); nHead.add(bl);
+      });
+      nTorso.add(nHead);
+
+      const nArmL = makeArm(); nArmL.position.set(-0.29, 0.22, 0);
+      const nArmR = makeArm(); nArmR.position.set(0.29, 0.22, 0);
+      nTorso.add(nArmL, nArmR);
+
+      const ringBox = new THREE.Group(); ringBox.position.set(0, -0.02, 0.52);
+      ringBox.add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.14), ringBoxMat));
+      const boxLid = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.03), ringBoxMat);
+      boxLid.position.set(0, 0.07, -0.06); boxLid.rotation.x = -0.35; ringBox.add(boxLid);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.008, 8, 16), goldMat); ring.position.set(0, 0.06, 0); ringBox.add(ring);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.024), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 1.0 }));
+      gem.position.set(0, 0.095, 0); ringBox.add(gem);
+      const rGlow = new THREE.PointLight(0x38bdf8, 1.2, 3, 2); rGlow.position.set(0, 0.14, 0); ringBox.add(rGlow);
+      nTorso.add(ringBox);
+
+      // Golden Mangalsutra thread + double-gold pendant held by Noah
+      const mangalsutra = new THREE.Group();
+      mangalsutra.position.set(0, 0.22, 0.52);
+      const msGoldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.72, metalness: 0.92, roughness: 0.18 });
+      const msBeadMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.4 });
+      const msLoop = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.012, 8, 28), msGoldMat);
+      msLoop.rotation.x = Math.PI * 0.42;
+      mangalsutra.add(msLoop);
+      // Black auspicious beads along the sides
+      [-0.14, -0.1, 0.1, 0.14].forEach(bx => {
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), msBeadMat);
+        bead.position.set(bx, -0.02, 0.13);
+        mangalsutra.add(bead);
+      });
+      // Double-gold thaali pendant at the center front
+      [-0.028, 0.028].forEach(px => {
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.012, 12), msGoldMat);
+        disc.rotation.x = Math.PI / 2;
+        disc.position.set(px, -0.06, 0.18);
+        mangalsutra.add(disc);
+      });
+      const msGlow = new THREE.PointLight(0xfbbf24, 0.95, 2.5, 2);
+      msGlow.position.set(0, -0.04, 0.22);
+      mangalsutra.add(msGlow);
+      mangalsutra.visible = false;
+      nTorso.add(mangalsutra);
+      noah.add(nTorso);
+
+      const nLegL = makeLeg(khakiMat, brownShoeMat);
+      const nLegR = makeLeg(khakiMat, brownShoeMat);
+      noah.add(nLegL.hip, nLegR.hip);
+
+      const noahTag = makeNameTagSprite(proposalCoupleState.boyName, '#38bdf8'); noahTag.position.set(0, 2.0, 0); noah.add(noahTag);
+      const noahSpeech = makeSpeechBubbleSprite(proposalCoupleState.speechText); noahSpeech.position.set(0, 2.45, 0); noah.add(noahSpeech);
+      group.add(noah);
+
+      // --- ELLA ---
+      const ella = new THREE.Group();
+      ella.position.set(layout.ella[0], layout.ella[1], layout.ella[2]);
+      ella.rotation.y = layout.ella[3];
+
+      const eTorso = new THREE.Group(); eTorso.position.set(0, 1.05, 0);
+      eTorso.add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.54, 0.22), shirtMat));
+      const eHead = new THREE.Group(); eHead.position.set(0, 0.52, 0);
+      eHead.add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 20), skinMat));
+      const eHairTop = new THREE.Mesh(new THREE.SphereGeometry(0.215, 18, 18, 0, Math.PI * 2, 0, Math.PI * 0.65), hairDarkMat);
+      eHairTop.position.set(0, 0.03, -0.02); eHead.add(eHairTop);
+      const eHairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.82, 14), hairDarkMat);
+      eHairBack.position.set(0, -0.28, -0.1); eHead.add(eHairBack);
+      [-0.06, 0.06].forEach(ex => {
+        const e = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), eyeMat); e.position.set(ex, 0.01, 0.18); eHead.add(e);
+        const bl = new THREE.Mesh(new THREE.CircleGeometry(0.032, 8), blushMat); bl.position.set(ex * 1.4, -0.04, 0.185); eHead.add(bl);
+      });
+      eTorso.add(eHead);
+
+      const eArmL = makeArm(); eArmL.position.set(-0.26, 0.2, 0);
+      const eArmR = makeArm(); eArmR.position.set(0.26, 0.2, 0);
+      eTorso.add(eArmL, eArmR);
+      ella.add(eTorso);
+
+      const eLegL = makeLeg(ellaPantsMat, darkShoeMat); eLegL.hip.position.set(-0.1, 0.78, 0);
+      const eLegR = makeLeg(ellaPantsMat, darkShoeMat); eLegR.hip.position.set(0.1, 0.78, 0);
+      ella.add(eLegL.hip, eLegR.hip);
+
+      // Low decorative wedding peetha / cushion mat for Ella's seated Marriage pose
+      const ellaCushion = new THREE.Group();
+      const peethaBase = new THREE.Mesh(
+        new THREE.BoxGeometry(0.66, 0.12, 0.62),
+        new THREE.MeshStandardMaterial({ color: 0x9f1239, roughness: 0.72 })
+      );
+      peethaBase.position.set(0, 0.06, -0.02);
+      ellaCushion.add(peethaBase);
+      const peethaTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(0.7, 0.04, 0.66),
+        new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.85, roughness: 0.25 })
+      );
+      peethaTrim.position.set(0, 0.13, -0.02);
+      ellaCushion.add(peethaTrim);
+      ellaCushion.visible = false;
+      ella.add(ellaCushion);
+
+      const ellaTag = makeNameTagSprite(proposalCoupleState.girlName, '#fb7185'); ellaTag.position.set(0, 2.15, 0); ella.add(ellaTag);
+      group.add(ella);
+
+      const pc = {
+        group, noah, ella, nTorso, eTorso, nHead, eHead,
+        nArmL, nArmR, eArmL, eArmR, nLegL, nLegR, eLegL, eLegR, ellaCushion,
+        ringBox, rGlow, mangalsutra, msGlow, noahTag, ellaTag, noahSpeech,
+        baseNoahY: layout.noah[1], baseEllaY: layout.ella[1]
+      };
+      applyCouplePose(pc, effectivePose);
+      group.visible = proposalCoupleState.visible;
+      return pc;
+    }
+
+    /* =====================================================================
+       7. VENUE & 13 UNIQUE OCCASION THEME 3D BUILDERS
+       ===================================================================== */
+    function buildOpenPlaceScenery(key) {
+      while (venueDecorGroup.children.length > 0) venueDecorGroup.remove(venueDecorGroup.children[0]);
+      activeVenueAnim = { oceanMesh: null, windmillBlades: null, swayingTrees: [] };
+      const trunkM = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
+      const leafM = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 });
+
+      if (key === 'beach') {
+        const ocean = new THREE.Mesh(new THREE.PlaneGeometry(240, 120), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.14, transparent: true, opacity: 0.86 }));
+        ocean.rotation.x = -Math.PI / 2; ocean.position.set(0, 0.02, -74); venueDecorGroup.add(ocean);
+        activeVenueAnim.oceanMesh = ocean;
+        [[-21, -8], [21, -8], [-22, 8], [22, 8]].forEach(([x, z]) => {
+          const p = new THREE.Group(); p.position.set(x, 0, z);
+          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 6.2, 8), trunkM); tr.position.y = 3.1; p.add(tr);
+          for (let f = 0; f < 7; f++) {
+            const a = (f / 7) * Math.PI * 2;
+            const fr = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.5, 4), leafM);
+            fr.position.set(Math.cos(a), 6.0, Math.sin(a)); fr.rotation.z = -Math.cos(a) * 1.1; fr.rotation.x = Math.sin(a) * 1.1; p.add(fr);
+          }
+          p.userData = { phase: x }; venueDecorGroup.add(p); activeVenueAnim.swayingTrees.push(p);
+        });
+      } else if (key === 'mountains') {
+        const rock = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+        const snow = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2, d = 56, h = 26 + (i % 3) * 8;
+          const pk = new THREE.Mesh(new THREE.ConeGeometry(18, h, 7), rock); pk.position.set(Math.sin(a) * d, h / 2 - 0.5, Math.cos(a) * d); venueDecorGroup.add(pk);
+          const cap = new THREE.Mesh(new THREE.ConeGeometry(8, h * 0.42, 7), snow); cap.position.set(Math.sin(a) * d, h * 0.78 - 0.5, Math.cos(a) * d); venueDecorGroup.add(cap);
+        }
+      } else if (key === 'hillstation' || key === 'forest') {
+        for (let i = 0; i < 26; i++) {
+          const a = (i / 26) * Math.PI * 2, d = 22 + (i % 3) * 5;
+          const t = new THREE.Group(); t.position.set(Math.sin(a) * d, 0, Math.cos(a) * d);
+          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 2, 7), trunkM); tr.position.y = 1; t.add(tr);
+          const cn = new THREE.Mesh(new THREE.ConeGeometry(1.7, 4.4, 8), leafM); cn.position.y = 3.8; t.add(cn);
+          t.userData = { phase: i }; venueDecorGroup.add(t); activeVenueAnim.swayingTrees.push(t);
+        }
+      } else if (key === 'rooftop') {
+        const bldg = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.4 });
+        for (let i = 0; i < 22; i++) {
+          const a = (i / 22) * Math.PI * 2, bh = 18 + (i % 4) * 8;
+          const tw = new THREE.Mesh(new THREE.BoxGeometry(7, bh, 7), bldg); tw.position.set(Math.sin(a) * 40, bh / 2 - 12, Math.cos(a) * 40); venueDecorGroup.add(tw);
+        }
+      } else if (key === 'agriculture') {
+        const wm = new THREE.Group(); wm.position.set(-22, 0, -22);
+        const tw = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.5, 10, 10), new THREE.MeshStandardMaterial({ color: 0xfef3c7 })); tw.position.y = 5; wm.add(tw);
+        const blades = new THREE.Group(); blades.position.set(0, 9.2, 1.1);
+        const bm = new THREE.MeshStandardMaterial({ color: 0xffffff });
+        for (let b = 0; b < 4; b++) {
+          const bl = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.2, 0.08), bm); bl.rotation.z = (b / 4) * Math.PI * 2;
+          bl.position.set(Math.sin(bl.rotation.z) * 1.9, Math.cos(bl.rotation.z) * 1.9, 0); blades.add(bl);
+        }
+        wm.add(blades); venueDecorGroup.add(wm); activeVenueAnim.windmillBlades = blades;
+      } else if (key === 'meadow') {
+        const lake = new THREE.Mesh(new THREE.CircleGeometry(34, 40), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.1, transparent: true, opacity: 0.85 }));
+        lake.rotation.x = -Math.PI / 2; lake.position.set(0, 0.02, -46); venueDecorGroup.add(lake); activeVenueAnim.oceanMesh = lake;
+      }
+    }
+
+    function buildThemeDecor(key) {
+      while (themeDecorGroup.children.length > 0) themeDecorGroup.remove(themeDecorGroup.children[0]);
+      activeThemeAnim = { homaFlames: [], homaLight: null, discoBall: null, ledTiles: [], wooferCones: [], lasers: [], pulsingHearts: [], rotatingPedestal: null, pinwheels: [], teddyBears: [], candleFlames: [], balloons: [], swayingBells: [], anarCones: [], chakriSpinners: [], proposalCouple: null };
+      const gold = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.22, metalness: 0.85 });
+      const fg = new THREE.DodecahedronGeometry(0.11, 0);
+      syncCrackersButtonVisibility();
+
+      if (key === 'proposal') {
+        // Rotating Gold & Diamond Solitaire Ring + Partner Band inside Open Velvet Ring Box
+        const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.22, metalness: 0.12 });
+        const velvetMat = new THREE.MeshStandardMaterial({ color: 0x881337, roughness: 0.88 });
+        const diamondMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 0.85, roughness: 0.04, metalness: 0.92 });
+
+        const stand = new THREE.Group(); stand.position.set(0, 0.12, 3.2);
+        const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 0.9, 32), marbleMat); plinth.position.y = 0.45; stand.add(plinth);
+        const drape = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 1.14, 0.32, 32), velvetMat); drape.position.y = 0.78; stand.add(drape);
+        const boxBase = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.3, 1.05), velvetMat); boxBase.position.y = 1.06; stand.add(boxBase);
+        const boxLid = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 0.14), velvetMat); boxLid.position.set(0, 1.54, -0.46); boxLid.rotation.x = -0.22; stand.add(boxLid);
+
+        const ringShow = new THREE.Group(); ringShow.position.set(0, 1.68, 0.04);
+        const solBand = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.06, 16, 36), gold); solBand.position.x = -0.24; solBand.rotation.y = 0.25; ringShow.add(solBand);
+        const solGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), diamondMat); solGem.position.set(-0.24, 0.44, 0); ringShow.add(solGem);
+        const partBand = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.055, 16, 36), gold); partBand.position.x = 0.28; partBand.rotation.y = -0.25; ringShow.add(partBand);
+        stand.add(ringShow); activeThemeAnim.rotatingPedestal = ringShow;
+
+        const rLight = new THREE.PointLight(0xfffbeb, 1.8, 9, 1.4); rLight.position.set(0, 2.6, 0.9); stand.add(rLight);
+        themeDecorGroup.add(stand);
+
+        const sc = document.createElement('canvas'); sc.width = 1024; sc.height = 256;
+        const sctx = sc.getContext('2d');
+        sctx.fillStyle = '#4c0519'; sctx.fillRect(0, 0, 1024, 256);
+        sctx.strokeStyle = '#fda4af'; sctx.lineWidth = 10; sctx.strokeRect(14, 14, 996, 228);
+        sctx.fillStyle = '#ffffff'; sctx.shadowColor = '#fb7185'; sctx.shadowBlur = 18;
+        sctx.font = 'bold 82px Georgia, serif'; sctx.textAlign = 'center'; sctx.textBaseline = 'middle';
+        sctx.fillText('WILL YOU MARRY ME?', 512, 132);
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), side: THREE.DoubleSide }));
+        sign.position.set(0, 3.65, 2.4); themeDecorGroup.add(sign);
+      } else if (key === 'marriage') {
+        const kund = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.36, 1.4), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.8 }));
+        kund.position.set(0, 0.3, 4.6); themeDecorGroup.add(kund);
+        [0xf97316, 0xfef08a, 0xef4444].forEach((col, i) => {
+          const fl = new THREE.Mesh(new THREE.ConeGeometry(0.24 - i * 0.05, 0.88 - i * 0.14, 10), new THREE.MeshBasicMaterial({ color: col }));
+          fl.position.set((i - 1) * 0.12, 0.9, 4.6); fl.userData = { phase: i * 1.3 };
+          themeDecorGroup.add(fl); activeThemeAnim.homaFlames.push(fl);
+        });
+        const hl = new THREE.PointLight(0xff7b00, 1.7, 12, 1.4); hl.position.set(0, 1.3, 4.6); themeDecorGroup.add(hl); activeThemeAnim.homaLight = hl;
+        [-1.8, 1.8].forEach(kx => {
+          const pot = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), gold); pot.position.set(kx, 0.38, 4.6); themeDecorGroup.add(pot);
+        });
+        const fCols = [0xf97316, 0xfacc15, 0xe11d48];
+        for (let i = 0; i <= 36; i++) {
+          const a = (i / 36) * Math.PI;
+          const m = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ color: fCols[i % 3] }));
+          m.position.set(Math.cos(a) * 2.85, 2.5 + Math.sin(a) * 2.4, -1.95); m.scale.setScalar(1.4); themeDecorGroup.add(m);
+        }
+      } else if (key === 'sangeeth' || key === 'party') {
+        const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 2), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.95, roughness: 0.08, flatShading: true }));
+        ball.position.set(0, 5.2, 4.6); themeDecorGroup.add(ball); activeThemeAnim.discoBall = ball;
+        for (let gx = -2.5; gx <= 2.5; gx += 1.0) for (let gz = 2.5; gz <= 7.5; gz += 1.0) {
+          const t = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.88), new THREE.MeshBasicMaterial({ color: 0xa855f7 }));
+          t.rotation.x = -Math.PI / 2; t.position.set(gx, 0.145, gz); t.userData = { phase: gx + gz };
+          themeDecorGroup.add(t); activeThemeAnim.ledTiles.push(t);
+        }
+        const cab = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.4 });
+        const neon = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+        [-4.2, 4.2].forEach((sx, si) => {
+          const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.6, 0.9), cab); box.position.set(sx, 1.42, -0.6); themeDecorGroup.add(box);
+          const wf = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.14, 0.12, 16), neon); wf.rotation.x = Math.PI / 2; wf.position.set(sx, 1.7, -0.1);
+          wf.userData = { baseZ: -0.1, phase: si }; themeDecorGroup.add(wf); activeThemeAnim.wooferCones.push(wf);
+        });
+        const lMat = new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+        [-3.2, 3.2].forEach((lx, i) => {
+          const beam = new THREE.Mesh(new THREE.ConeGeometry(1.4, 12, 12, 1, true), lMat);
+          beam.position.set(lx, 5.5, 1.0); beam.userData = { baseRotZ: i === 0 ? -0.35 : 0.35, phase: i * 1.5 };
+          themeDecorGroup.add(beam); activeThemeAnim.lasers.push(beam);
+        });
+      } else if (key === 'haldi') {
+        const tub = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.25, 0.68, 28, 1, true), gold);
+        tub.material.side = THREE.DoubleSide; tub.position.set(0, 0.46, 4.6); themeDecorGroup.add(tub);
+        const water = new THREE.Mesh(new THREE.CircleGeometry(1.38, 28), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+        water.rotation.x = -Math.PI / 2; water.position.set(0, 0.72, 4.6); themeDecorGroup.add(water);
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2, r = 0.4 + (i % 3) * 0.35;
+          const fl = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xf97316 : 0xfef08a }));
+          fl.position.set(Math.cos(a) * r, 0.76, 4.6 + Math.sin(a) * r); themeDecorGroup.add(fl);
+        }
+        [[-3.6, 3.2], [3.6, 3.2]].forEach(([ux, uz]) => {
+          const urli = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.42, 0.35, 18), gold); urli.position.set(ux, 0.3, uz); themeDecorGroup.add(urli);
+        });
+      } else if (key === 'love') {
+        const hm = new THREE.MeshStandardMaterial({ color: 0xe11d48, emissive: 0xbe123c, emissiveIntensity: 0.72 });
+        for (let i = 0; i <= 48; i++) {
+          const t = (i / 48) * Math.PI * 2;
+          const rose = new THREE.Mesh(fg, hm);
+          rose.position.set(16 * Math.pow(Math.sin(t), 3) * 0.15, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * 0.15 + 2.6, 4.6);
+          rose.scale.setScalar(1.35); themeDecorGroup.add(rose);
+        }
+        const hg = makeHeartGeo(1.1);
+        [[-4.2, 3.2, 2.0], [4.2, 3.2, 2.0]].forEach(([x, y, z], i) => {
+          const h = new THREE.Mesh(hg, hm); h.position.set(x, y, z); h.userData = { phase: i * 1.2 }; themeDecorGroup.add(h); activeThemeAnim.pulsingHearts.push(h);
+        });
+      } else if (key === 'teddy') {
+        const furCols = [0xb45309, 0xfde68a, 0xf9a8d4];
+        [[-2.2, 4.2], [2.2, 4.2], [0, 5.2]].forEach(([bx, bz], i) => {
+          const bear = new THREE.Group(); bear.position.set(bx, 0.12, bz);
+          const fm = new THREE.MeshStandardMaterial({ color: furCols[i % 3], roughness: 0.88 });
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 14), fm); body.position.y = 0.55; bear.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 14), fm); head.position.y = 1.24; bear.add(head);
+          [-0.26, 0.26].forEach(ex => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), fm); e.position.set(ex, 1.54, 0); bear.add(e); });
+          bear.userData = { phase: i * 1.1 }; themeDecorGroup.add(bear); activeThemeAnim.teddyBears.push(bear);
+        });
+        const bCols = [0xf43f5e, 0xfacc15, 0x38bdf8, 0x34d399];
+        [[-3.6, 2.8], [3.6, 2.8]].forEach(([tx, tz], gi) => {
+          for (let s = 0; s < 3; s++) {
+            const sz = 0.54 - s * 0.06;
+            const blk = new THREE.Mesh(new THREE.BoxGeometry(sz, sz, sz), new THREE.MeshStandardMaterial({ color: bCols[(gi + s) % 4] }));
+            blk.position.set(tx, 0.12 + sz / 2 + s * 0.52, tz); themeDecorGroup.add(blk);
+          }
+          const pw = new THREE.Group(); pw.position.set(tx, 2.2, tz + 1.8);
+          for (let k = 0; k < 4; k++) {
+            const fin = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 3), new THREE.MeshStandardMaterial({ color: bCols[k] }));
+            fin.rotation.z = (k / 4) * Math.PI * 2; fin.position.set(Math.sin(fin.rotation.z) * 0.2, Math.cos(fin.rotation.z) * 0.2, 0); pw.add(fin);
+          }
+          themeDecorGroup.add(pw); activeThemeAnim.pinwheels.push(pw);
+        });
+      } else if (key === 'newyear') {
+        const sc = document.createElement('canvas'); sc.width = 1024; sc.height = 256;
+        const sctx = sc.getContext('2d');
+        sctx.fillStyle = '#090d16'; sctx.fillRect(0, 0, 1024, 256);
+        sctx.strokeStyle = '#fbbf24'; sctx.lineWidth = 10; sctx.strokeRect(14, 14, 996, 228);
+        sctx.fillStyle = '#fde047'; sctx.font = 'bold 46px Georgia, serif'; sctx.textAlign = 'center'; sctx.fillText('★ HAPPY NEW YEAR ★', 512, 74);
+        sctx.fillStyle = '#ffffff'; sctx.font = '900 108px system-ui, sans-serif'; sctx.fillText('2027', 512, 178);
+        const mq = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.12), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), side: THREE.DoubleSide }));
+        mq.position.set(0, 5.2, -1.9); themeDecorGroup.add(mq);
+        [[-2.4, 3.0], [2.4, 3.0], [-2.4, 6.2], [2.4, 6.2]].forEach(([ax, az]) => {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 14), new THREE.MeshStandardMaterial({ color: 0xe11d48 }));
+          cone.position.set(ax, 0.33, az); themeDecorGroup.add(cone); activeThemeAnim.anarCones.push(cone);
+        });
+        [[-1.2, 4.6], [1.2, 4.6]].forEach(([cx, cz]) => {
+          const ch = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 8, 20), gold);
+          ch.rotation.x = Math.PI / 2; ch.position.set(cx, 0.18, cz); themeDecorGroup.add(ch); activeThemeAnim.chakriSpinners.push(ch);
+        });
+        launchSalvo(4);
+      } else if (key === 'birthday') {
+        const cake = new THREE.Group(); cake.position.set(0, 0.12, 4.6);
+        const t1 = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.5, 22), new THREE.MeshStandardMaterial({ color: 0xfff1f2 })); t1.position.y = 0.25; cake.add(t1);
+        const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.42, 22), new THREE.MeshStandardMaterial({ color: 0xfef08a })); t2.position.y = 0.7; cake.add(t2);
+        const t3 = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.34, 22), new THREE.MeshStandardMaterial({ color: 0xbae6fd })); t3.position.y = 1.08; cake.add(t3);
+        for (let c = 0; c < 5; c++) {
+          const a = (c / 5) * Math.PI * 2;
+          const fl = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 8), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+          fl.position.set(Math.cos(a) * 0.26, 1.38, Math.sin(a) * 0.26); fl.userData = { phase: c }; cake.add(fl); activeThemeAnim.candleFlames.push(fl);
+        }
+        themeDecorGroup.add(cake);
+      } else if (key === 'temple') {
+        const sand = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.8 });
+        [[-4.2, -1.6], [4.2, -1.6]].forEach(([px, pz]) => {
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 4.2, 12), sand); p.position.set(px, 2.2, pz); themeDecorGroup.add(p);
+        });
+        [[-2.0, 4.4], [2.0, 4.4]].forEach(([bx, by], i) => {
+          const b = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.38, 14, 1, true), gold);
+          b.position.set(bx, by, -1.9); b.userData = { phase: i * 1.4 }; themeDecorGroup.add(b); activeThemeAnim.swayingBells.push(b);
+        });
+      } else if (key === 'anniversary') {
+        const rs = new THREE.Group(); rs.position.set(0, 1.4, 4.6);
+        const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 14, 32), gold); r1.position.x = -0.24; rs.add(r1);
+        const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 14, 32), new THREE.MeshStandardMaterial({ color: 0xfb7185, metalness: 0.85, roughness: 0.2 })); r2.position.x = 0.24; rs.add(r2);
+        themeDecorGroup.add(rs); activeThemeAnim.rotatingPedestal = rs;
+      } else if (key === 'mehendi') {
+        const cols = [0x059669, 0xdb2777, 0xf59e0b];
+        for (let i = 0; i < 32; i++) {
+          const a = (i / 32) * Math.PI * 2;
+          const m = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ color: cols[i % 3] }));
+          m.position.set(Math.sin(a) * 16.5, 4.0, Math.cos(a) * 16.5); themeDecorGroup.add(m);
+        }
+      } else if (key === 'promo') {
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), gold); gem.position.set(0, 1.6, 4.6); themeDecorGroup.add(gem); activeThemeAnim.rotatingPedestal = gem;
+      }
+
+      // Always add Noah & Ella in their ideal position & pose for every single theme
+      const couple = buildNoahAndElla(key);
+      themeDecorGroup.add(couple.group);
+      activeThemeAnim.proposalCouple = couple;
+    }
+
+    function updateParticles(type) {
+      currentFxMode = type;
+      if (particleSystem) {
+        scene.remove(particleSystem);
+        particleSystem.geometry.dispose(); particleSystem.material.dispose();
+        particleSystem = null; particleVelocities = [];
+      }
+      syncCrackersButtonVisibility();
+      if (!type || type === 'none' || type === 'fireworks') return;
+      const count = 170, pos = new Float32Array(count * 3), cols = new Float32Array(count * 3);
+      const pals = {
+        petals: [0xf43f5e, 0xfb7185, 0xfacc15, 0xf97316],
+        hearts: [0xf43f5e, 0xfb7185, 0xff4d6d],
+        sparkles: [0xfde047, 0xfbbf24, 0x38bdf8],
+        confetti: [0xf43f5e, 0xfacc15, 0x38bdf8, 0x34d399, 0xc084fc],
+        snow: [0xffffff, 0xe0f2fe]
+      };
+      const pal = pals[type] || pals.sparkles;
+      const falling = type === 'petals' || type === 'confetti' || type === 'snow';
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2, r = Math.random() * (PLAZA_R - 1.5);
+        pos[i * 3] = Math.sin(a) * r; pos[i * 3 + 1] = 0.5 + Math.random() * 6.5; pos[i * 3 + 2] = Math.cos(a) * r;
+        const c = new THREE.Color(pal[i % pal.length]); cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
+        particleVelocities.push({ vy: falling ? -(0.4 + Math.random() * 0.4) : (0.2 + Math.random() * 0.3), drift: Math.random() * 6.28 });
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      particleSystem = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.28, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+      scene.add(particleSystem);
+    }
+
+    function applySky(key, silent = false) {
+      currentSkyMode = key;
+      const eff = key === 'auto' ? SKY_ORDER[autoSkyIndex % 4] : key;
+      const s = SKY_MODES[eff] || SKY_MODES.day;
+      const loc = OPEN_PLACES[currentVenueKey] || OPEN_PLACES.beach;
+      const fogHex = s.fog !== null ? s.fog : loc.fog;
+      scene.background.setHex(fogHex); scene.fog.color.setHex(fogHex);
+      if (skyDome.material.map) skyDome.material.map.dispose();
+      skyDome.material.map = createSkyTexture(s.top || loc.skyTop, s.mid || loc.skyMid, s.hor || loc.skyHor);
+      skyDome.material.needsUpdate = true;
+      ambientLight.intensity = s.amb; sunLight.color.setHex(s.sun); sunLight.intensity = s.sunI;
+      moonGroup.visible = s.moon; starField.material.opacity = s.stars;
+      const si = $id('sky-btn-icon'), sl = $id('sky-btn-label');
+      if (si) si.textContent = key === 'auto' ? '🔄' : s.icon;
+      if (sl) sl.textContent = key === 'auto' ? `Auto (${s.name})` : s.name;
+      if (!silent) showToast(`Sky: ${s.icon} ${s.name}`);
+    }
+
+    function updateHeader() {
+      const l = OPEN_PLACES[currentVenueKey], t = DECOR_THEMES[currentThemeKey];
+      const lbl = $id('active-theme-label');
+      if (lbl && l && t) lbl.textContent = `${l.icon} ${l.name} • ${t.icon} ${t.name.split('—')[0].trim()}`;
+    }
+
+    /* =====================================================================
+       8. PAYMENT MODAL (₹3,000 -> 50% OFF -> ₹1,499, PureQR)
+       ===================================================================== */
+    function getUpiPayloads() {
+      const pa = encodeURIComponent(PAYMENT_CONFIG.upiId), pn = encodeURIComponent(PAYMENT_CONFIG.payeeName), tn = encodeURIComponent(PAYMENT_CONFIG.note);
+      return {
+        fixed: `upi://pay?pa=${pa}&pn=${pn}&am=1499&cu=INR&tn=${tn}`,
+        open: `upi://pay?pa=${pa}&pn=${pn}&cu=INR&tn=${tn}`,
+        intent: `intent://pay?pa=${pa}&pn=${pn}&am=1499&cu=INR&tn=${tn}#Intent;scheme=upi;package=com.phonepe.app;end`
+      };
+    }
+
+    function renderLiveQr() {
+      const p = getUpiPayloads();
+      PureQR.drawToCanvas($id('phonepe-qr-canvas'), qrFixedAmountMode ? p.fixed : p.open);
+      const cap = $id('qr-caption-label'); if (cap) cap.textContent = qrFixedAmountMode ? 'Scan with PhonePe • ₹1499 Fixed' : 'Scan with PhonePe • Enter ₹1499';
+      const f = $id('btn-qr-fixed'), o = $id('btn-qr-open');
+      if (f) f.classList.toggle('active', qrFixedAmountMode);
+      if (o) o.classList.toggle('active', !qrFixedAmountMode);
+    }
+
+    function buildShareUrl() {
+      const url = new URL(window.location.href.split('#')[0]);
+      url.hash = 'openair=' + btoa(encodeURIComponent(JSON.stringify({ v: currentVenueKey, t: currentThemeKey, s: currentSkyMode, m: customFxState.matStyle })));
+      return url.toString();
+    }
+
+    function syncPaymentUI() {
+      const btn = $id('btn-share-unlock'), lv = $id('payment-locked-view'), uv = $id('payment-unlocked-view');
+      if (!btn || !lv || !uv) return;
+      if (paymentUnlockState.unlocked) {
+        btn.classList.add('unlocked');
+        const lbl = $id('share-btn-label'); if (lbl) lbl.textContent = '✓ Unlocked • Share';
+        lv.classList.add('hidden'); uv.classList.remove('hidden');
+        const gp = $id('generated-pin-display'); if (gp) gp.textContent = paymentUnlockState.pin;
+        const vu = $id('verified-utr-label'); if (vu) vu.textContent = `UTR: ${paymentUnlockState.utr}`;
+        const su = $id('share-url-input'); if (su) su.value = buildShareUrl();
+      } else {
+        btn.classList.remove('unlocked');
+        lv.classList.remove('hidden'); uv.classList.add('hidden');
+      }
+    }
+
+    /* =====================================================================
+       9. UI RENDERERS, CONTROLS & MAIN BOOT LOOP
+       ===================================================================== */
+    function renderStudioUI() {
+      const vl = $id('venue-list');
+      if (vl) vl.innerHTML = Object.entries(OPEN_PLACES).map(([k, v]) => `
+        <button type="button" class="theme-card ${k === currentVenueKey ? 'active' : ''}" onclick="window._setVenue('${k}')">
+          <span><b>${v.icon} ${v.name}</b><br /><small style="color:#94a3b8;">${v.sub}</small></span>
+          <span class="check-dot ${k === currentVenueKey ? '' : 'hidden'}"></span>
+        </button>`).join('');
+
+      const sg = $id('sky-grid');
+      if (sg) sg.innerHTML = SKY_ORDER.map(k => {
+        const lbl = k === 'auto' ? '🔄 Auto' : `${SKY_MODES[k].icon} ${SKY_MODES[k].name}`;
+        return `<button type="button" class="chip-btn ${currentSkyMode === k ? 'active' : ''}" onclick="window._setSky('${k}')">${lbl}</button>`;
+      }).join('');
+
+      const tl = $id('theme-list');
+      if (tl) tl.innerHTML = Object.entries(DECOR_THEMES).map(([k, t]) => `
+        <button type="button" class="theme-card ${k === currentThemeKey ? 'active' : ''}" onclick="window._setTheme('${k}')">
+          <span><b>${t.icon} ${t.name}</b><br /><small style="color:#94a3b8;">${t.sub}</small></span>
+          <span class="check-dot ${k === currentThemeKey ? '' : 'hidden'}"></span>
+        </button>`).join('');
+
+      const dLabels = { fairyLights: 'Fairy Lights', balloons: 'Balloons', plants: 'Plants', seating: 'Seating', groundFog: 'Ground Fog' };
+      const dg = $id('decor-toggles-grid');
+      if (dg) dg.innerHTML = Object.keys(dLabels).map(k =>
+        `<button type="button" class="chip-btn ${decorState[k] ? 'active-emerald' : ''}" onclick="window._toggleDecor('${k}')">${decorState[k] ? '✓ ' : ''}${dLabels[k]}</button>`
+      ).join('');
+
+      const fxList = [['petals','🌸 Flowers'],['hearts','❤️ Hearts'],['sparkles','✨ Sparkles'],['confetti','🎊 Confetti'],['snow','❄️ Snow'],['fireworks','🎆 Fireworks'],['none','Clear']];
+      const fg = $id('fx-buttons-grid');
+      if (fg) fg.innerHTML = fxList.map(([id, nm]) =>
+        `<button type="button" class="chip-btn ${currentFxMode === id ? 'active' : ''}" onclick="window._setFx('${id}')">${nm}</button>`
+      ).join('');
+
+      const eg = $id('easel-quick-grid');
+      if (eg) eg.innerHTML = artworks.map((a, i) =>
+        `<button type="button" class="chip-btn" onclick="window._openEasel(${i})">🖼️ Easel ${i + 1}</button>`
+      ).join('');
+
+      const bg = $id('board-presets-grid');
+      if (bg) bg.innerHTML = Object.keys(BOARD_PRESETS).map(k =>
+        `<button type="button" class="chip-btn" onclick="window._applyBoardPreset('${k}')">${DECOR_THEMES[k] ? DECOR_THEMES[k].icon + ' ' : ''}${k.charAt(0).toUpperCase() + k.slice(1)}</button>`
+      ).join('');
+
+      syncCrackersButtonVisibility();
+    }
+
+    function openLightbox(idx) {
+      activeArtworkIndex = idx;
+      const art = artworks[idx]; if (!art) return;
+      $id('lightbox-frame-badge').textContent = `Easel #${idx + 1}`;
+      $id('lightbox-title').value = art.title;
+      $id('lightbox-desc').value = art.desc;
+      $id('plaque-title-color').value = art.titleColor;
+      $id('plaque-desc-color').value = art.descColor;
+      $id('plaque-bg-select').value = art.plaqueBg;
+      $id('photo-zoom-slider').value = Math.round((art.zoom || 1) * 100);
+      refreshFramePhoto(idx); refreshFramePlaque(idx);
+      $id('lightbox-modal').classList.add('open');
+    }
+
+    function openMessageModal() {
+      $id('board-frame-select').value = boardState.frameStyle;
+      $id('board-surface-select').value = boardState.surface;
+      $id('msg-headline-input').value = boardState.headline;
+      $id('msg-headline-color').value = boardState.headlineColor;
+      $id('msg-headline-font').value = boardState.headlineFont;
+      $id('msg-headline-size').value = boardState.headlineSize;
+      $id('msg-body-input').value = boardState.body;
+      $id('msg-body-color').value = boardState.bodyColor;
+      $id('msg-body-font').value = boardState.bodyFont;
+      $id('msg-body-size').value = boardState.bodySize;
+      $id('msg-sig-input').value = boardState.sig;
+      $id('msg-sig-color').value = boardState.sigColor;
+      $id('msg-sig-font').value = boardState.sigFont;
+      $id('msg-sig-size').value = boardState.sigSize;
+      refreshMessageBoard();
+      $id('message-modal').classList.add('open');
+    }
+
+    function updateCoupleSprites() {
+      const pc = activeThemeAnim.proposalCouple;
+      if (!pc) return;
+      const oldSpeech = pc.noahSpeech;
+      const newSpeech = makeSpeechBubbleSprite(proposalCoupleState.speechText);
+      newSpeech.position.copy(oldSpeech.position);
+      pc.noah.remove(oldSpeech); pc.noah.add(newSpeech); pc.noahSpeech = newSpeech;
+
+      const oldN = pc.noahTag;
+      const newN = makeNameTagSprite(proposalCoupleState.boyName, '#38bdf8');
+      newN.position.copy(oldN.position);
+      pc.noah.remove(oldN); pc.noah.add(newN); pc.noahTag = newN;
+
+      const oldE = pc.ellaTag;
+      const newE = makeNameTagSprite(proposalCoupleState.girlName, '#fb7185');
+      newE.position.copy(oldE.position);
+      pc.ella.remove(oldE); pc.ella.add(newE); pc.ellaTag = newE;
+    }
+
+    function setupUIEvents() {
+      window._setVenue = k => {
+        currentVenueKey = k;
+        const l = OPEN_PLACES[k];
+        if (groundMesh.material.map) groundMesh.material.map.dispose();
+        groundMesh.material.map = createGroundTexture(l.ground); groundMesh.material.needsUpdate = true;
+        if (plazaMesh.material.map) plazaMesh.material.map.dispose();
+        plazaMesh.material.map = createDeckTexture(l.deck); plazaMesh.material.needsUpdate = true;
+        buildOpenPlaceScenery(k); applySky(currentSkyMode, true); updateHeader(); renderStudioUI();
+        showToast(`Venue: ${l.name}`);
+      };
+      window._setSky = k => { applySky(k); renderStudioUI(); };
+      window._setTheme = k => {
+        currentThemeKey = k;
+        const t = DECOR_THEMES[k];
+        sceneFrames.forEach(f => f.material.color.setHex(t.frame));
+        customFxState.matStyle = t.mat;
+        const ms = $id('mat-style-select'); if (ms) ms.value = t.mat;
+        rebuildWelcomeMat();
+        if (BOARD_PRESETS[k]) Object.assign(boardState, BOARD_PRESETS[k]);
+        refreshMessageBoard();
+        buildThemeDecor(k);
+        updateParticles(t.fx);
+        updateHeader(); renderStudioUI();
+        showToast(`Theme: ${t.name}`);
+      };
+      window._toggleDecor = k => {
+        decorState[k] = !decorState[k];
+        if (k === 'groundFog') rebuildGroundFog();
+        else if (decorGroups[k]) decorGroups[k].visible = decorState[k];
+        renderStudioUI();
+      };
+      window._setFx = k => { updateParticles(k); renderStudioUI(); showToast(`FX: ${k}`); };
+      window._openEasel = i => openLightbox(i);
+      window._applyBoardPreset = k => { Object.assign(boardState, BOARD_PRESETS[k]); openMessageModal(); showToast(`Preset applied: ${k}`); };
+
+      // Studio Drawer
+      const drawer = $id('studio-drawer');
+      onEl('btn-open-studio', 'click', () => drawer && drawer.classList.remove('closed'));
+      onEl('btn-close-studio', 'click', () => drawer && drawer.classList.add('closed'));
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          document.querySelectorAll('.studio-panel').forEach(p => p.classList.add('hidden'));
+          const panel = $id('tab-' + btn.dataset.tab);
+          if (panel) panel.classList.remove('hidden');
+        });
+      });
+
+      onEl('btn-start-tour', 'click', () => { const h = $id('help-overlay'); if (h) h.classList.remove('open'); });
+      onEl('btn-sky-cycle', 'click', () => {
+        const next = SKY_ORDER[(SKY_ORDER.indexOf(currentSkyMode) + 1) % SKY_ORDER.length];
+        applySky(next); renderStudioUI();
+      });
+      onEl('btn-fire-crackers', 'click', () => launchSalvo(5));
+      onEl('btn-toggle-crackers-fx', 'click', () => {
+        customFxState.crackersEnabled = !customFxState.crackersEnabled;
+        syncCrackersButtonVisibility();
+        if (customFxState.crackersEnabled) launchSalvo(4);
+      });
+      onEl('btn-launch-crackers-now', 'click', () => launchSalvo(5));
+      onEl('crackers-palette-select', 'change', e => { customFxState.crackersPalette = e.target.value; launchSalvo(3); });
+      onEl('mat-style-select', 'change', e => { customFxState.matStyle = e.target.value; rebuildWelcomeMat(); });
+      onEl('btn-toggle-heart-fx', 'click', () => {
+        customFxState.heartsEnabled = !customFxState.heartsEnabled;
+        rebuildHeartFx(); syncCrackersButtonVisibility();
+      });
+      onEl('heart-color-select', 'change', e => { customFxState.heartColor = e.target.value; if (customFxState.heartsEnabled) rebuildHeartFx(); });
+
+      // Proposal Couple Controls (Noah & Ella)
+      onEl('btn-toggle-couple', 'click', () => {
+        proposalCoupleState.visible = !proposalCoupleState.visible;
+        if (activeThemeAnim.proposalCouple) activeThemeAnim.proposalCouple.group.visible = proposalCoupleState.visible;
+        syncCrackersButtonVisibility();
+        showToast(proposalCoupleState.visible ? `${proposalCoupleState.boyName} & ${proposalCoupleState.girlName} visible` : 'Couple hidden');
+      });
+      onEl('input-boy-name', 'input', e => { proposalCoupleState.boyName = e.target.value || 'Noah'; updateCoupleSprites(); syncCrackersButtonVisibility(); });
+      onEl('input-girl-name', 'input', e => { proposalCoupleState.girlName = e.target.value || 'Ella'; updateCoupleSprites(); syncCrackersButtonVisibility(); });
+      onEl('input-noah-speech', 'input', e => { proposalCoupleState.speechText = e.target.value; updateCoupleSprites(); });
+      onEl('select-couple-pose', 'change', e => {
+        proposalCoupleState.poseOverride = e.target.value;
+        const pc = activeThemeAnim.proposalCouple;
+        const layout = COUPLE_THEME_LAYOUTS[currentThemeKey] || COUPLE_THEME_LAYOUTS.proposal;
+        if (pc) applyCouplePose(pc, e.target.value === 'auto' ? layout.pose : e.target.value);
+      });
+      onEl('btn-reel-mode', 'click', () => { document.body.classList.add('reel-mode'); const er = $id('btn-exit-reel'); if (er) er.classList.add('visible'); onResize(); });
+      onEl('btn-exit-reel', 'click', () => { document.body.classList.remove('reel-mode'); const er = $id('btn-exit-reel'); if (er) er.classList.remove('visible'); onResize(); });
+      onEl('btn-reset-view', 'click', () => { isAutoWalking = false; camera.position.set(0, 1.9, 10.6); targetYaw = 0; targetPitch = -0.04; showToast('View reset'); });
+
+      // Lightbox
+      onEl('btn-close-lightbox', 'click', () => { $id('lightbox-modal').classList.remove('open'); activeArtworkIndex = -1; });
+      onEl('photo-zoom-slider', 'input', e => { if (activeArtworkIndex < 0) return; artworks[activeArtworkIndex].zoom = Number(e.target.value) / 100; refreshFramePhoto(activeArtworkIndex); });
+      onEl('btn-photo-zoom-in', 'click', () => { if (activeArtworkIndex < 0) return; const a = artworks[activeArtworkIndex]; a.zoom = Math.min(3, (a.zoom || 1) + 0.15); $id('photo-zoom-slider').value = Math.round(a.zoom * 100); refreshFramePhoto(activeArtworkIndex); });
+      onEl('btn-photo-zoom-out', 'click', () => { if (activeArtworkIndex < 0) return; const a = artworks[activeArtworkIndex]; a.zoom = Math.max(0.4, (a.zoom || 1) - 0.15); $id('photo-zoom-slider').value = Math.round(a.zoom * 100); refreshFramePhoto(activeArtworkIndex); });
+      onEl('btn-photo-fit', 'click', () => { if (activeArtworkIndex < 0) return; artworks[activeArtworkIndex].fitMode = 'fit'; $id('btn-photo-fit').classList.add('active'); $id('btn-photo-fill').classList.remove('active'); refreshFramePhoto(activeArtworkIndex); });
+      onEl('btn-photo-fill', 'click', () => { if (activeArtworkIndex < 0) return; artworks[activeArtworkIndex].fitMode = 'fill'; $id('btn-photo-fill').classList.add('active'); $id('btn-photo-fit').classList.remove('active'); refreshFramePhoto(activeArtworkIndex); });
+      onEl('btn-photo-reset-crop', 'click', () => { if (activeArtworkIndex < 0) return; const a = artworks[activeArtworkIndex]; a.zoom = 1; a.panX = 0; a.panY = 0; a.fitMode = 'fit'; $id('photo-zoom-slider').value = 100; refreshFramePhoto(activeArtworkIndex); });
+
+      const cropCanvas = $id('photo-crop-preview-canvas');
+      if (cropCanvas) {
+        let dragCrop = false, cStart = { x: 0, y: 0, px: 0, py: 0 };
+        cropCanvas.addEventListener('pointerdown', e => { if (activeArtworkIndex < 0) return; dragCrop = true; cropCanvas.setPointerCapture(e.pointerId); const a = artworks[activeArtworkIndex]; cStart = { x: e.clientX, y: e.clientY, px: a.panX || 0, py: a.panY || 0 }; });
+        cropCanvas.addEventListener('pointermove', e => { if (!dragCrop || activeArtworkIndex < 0) return; const r = cropCanvas.getBoundingClientRect(), a = artworks[activeArtworkIndex]; a.panX = Math.max(-100, Math.min(100, cStart.px + ((e.clientX - cStart.x) / (r.width * 0.5)) * 100)); a.panY = Math.max(-100, Math.min(100, cStart.py + ((e.clientY - cStart.y) / (r.height * 0.5)) * 100)); refreshFramePhoto(activeArtworkIndex); });
+        cropCanvas.addEventListener('pointerup', () => { dragCrop = false; });
+      }
+
+      onEl('lightbox-title', 'input', e => { if (activeArtworkIndex >= 0) { artworks[activeArtworkIndex].title = e.target.value; refreshFramePlaque(activeArtworkIndex); } });
+      onEl('lightbox-desc', 'input', e => { if (activeArtworkIndex >= 0) { artworks[activeArtworkIndex].desc = e.target.value; refreshFramePlaque(activeArtworkIndex); } });
+      onEl('plaque-title-color', 'input', e => { if (activeArtworkIndex >= 0) { artworks[activeArtworkIndex].titleColor = e.target.value; refreshFramePlaque(activeArtworkIndex); } });
+      onEl('plaque-desc-color', 'input', e => { if (activeArtworkIndex >= 0) { artworks[activeArtworkIndex].descColor = e.target.value; refreshFramePlaque(activeArtworkIndex); } });
+      onEl('plaque-bg-select', 'change', e => { if (activeArtworkIndex >= 0) { artworks[activeArtworkIndex].plaqueBg = e.target.value; refreshFramePlaque(activeArtworkIndex); } });
+
+      const loadFile = (file, idx) => {
+        const r = new FileReader();
+        r.onload = ev => { const img = new Image(); img.onload = () => { artworks[idx].sourceImg = img; artworks[idx].zoom = 1; artworks[idx].panX = 0; artworks[idx].panY = 0; refreshFramePhoto(idx); refreshFramePlaque(idx); }; img.src = ev.target.result; };
+        r.readAsDataURL(file);
+      };
+      onEl('btn-replace-photo', 'click', () => { const si = $id('single-upload-input'); if (si) { si.value = ''; si.click(); } });
+      onEl('single-upload-input', 'change', e => { if (e.target.files[0] && activeArtworkIndex >= 0) { loadFile(e.target.files[0], activeArtworkIndex); showToast('Photo updated!'); } });
+      onEl('multi-upload-input', 'change', e => { const fs = Array.from(e.target.files || []).slice(0, artworks.length); fs.forEach((f, i) => loadFile(f, i)); if (fs.length) showToast(`Uploaded ${fs.length} photos!`); });
+
+      // Message Board Modal
+      onEl('btn-close-message', 'click', () => $id('message-modal').classList.remove('open'));
+      onEl('btn-save-message', 'click', () => { refreshMessageBoard(); $id('message-modal').classList.remove('open'); showToast('Message Board updated!'); });
+      const bindMsg = (id, prop) => onEl(id, 'input', e => { boardState[prop] = e.target.value; refreshMessageBoard(); });
+      bindMsg('board-frame-select', 'frameStyle'); bindMsg('board-surface-select', 'surface');
+      bindMsg('msg-headline-input', 'headline'); bindMsg('msg-headline-color', 'headlineColor'); bindMsg('msg-headline-font', 'headlineFont'); bindMsg('msg-headline-size', 'headlineSize');
+      bindMsg('msg-body-input', 'body'); bindMsg('msg-body-color', 'bodyColor'); bindMsg('msg-body-font', 'bodyFont'); bindMsg('msg-body-size', 'bodySize');
+      bindMsg('msg-sig-input', 'sig'); bindMsg('msg-sig-color', 'sigColor'); bindMsg('msg-sig-font', 'sigFont'); bindMsg('msg-sig-size', 'sigSize');
+
+      // Payment Modal
+      onEl('btn-share-unlock', 'click', () => { renderLiveQr(); syncPaymentUI(); $id('payment-modal').classList.add('open'); });
+      onEl('btn-close-payment', 'click', () => $id('payment-modal').classList.remove('open'));
+      onEl('btn-qr-fixed', 'click', () => { qrFixedAmountMode = true; renderLiveQr(); });
+      onEl('btn-qr-open', 'click', () => { qrFixedAmountMode = false; renderLiveQr(); });
+      onEl('btn-pay-phonepe', 'click', () => {
+        const p = getUpiPayloads(), isA = /android/i.test(navigator.userAgent || '');
+        window.location.href = isA ? p.intent : p.fixed;
+        setTimeout(() => { const da = $id('deeplink-fallback-alert'), qw = $id('qr-canvas-wrapper'); if (da) da.classList.remove('hidden'); if (qw) qw.classList.add('qr-highlight'); }, 1400);
+      });
+      onEl('btn-copy-upi', 'click', () => {
+        copyTextSafe(PAYMENT_CONFIG.upiId, 'Copied UPI ID!');
+        const b = $id('copy-upi-badge'); if (b) { b.textContent = 'Copied!'; setTimeout(() => { b.textContent = 'Copy UPI'; }, 1800); }
+      });
+      const verifyUtr = utr => {
+        const c = String(utr || '').replace(/\s+/g, '');
+        if (!/^\d{12}$/.test(c)) { showToast('Enter a valid 12-digit UTR'); return; }
+        let h = 2166136261; for (let i = 0; i < c.length; i++) { h ^= c.charCodeAt(i); h = Math.imul(h, 16777619); }
+        const pin = String(Math.abs(h % 900000) + 100000);
+        paymentUnlockState = { unlocked: true, pin, utr: c };
+        try { localStorage.setItem(PAYMENT_CONFIG.storageKey, JSON.stringify(paymentUnlockState)); } catch (e) {}
+        syncPaymentUI(); showToast(`Verified! PIN ${pin}`);
+      };
+      onEl('btn-verify-utr', 'click', () => verifyUtr($id('utr-input').value));
+      onEl('btn-demo-autopin', 'click', () => {
+        const d = String(Math.floor(100000000000 + Math.random() * 899999999999));
+        $id('utr-input').value = d; verifyUtr(d);
+      });
+      onEl('btn-unlock-with-pin', 'click', () => {
+        const p = $id('existing-pin-input').value.trim();
+        if (!/^\d{6}$/.test(p)) { showToast('Enter 6-digit PIN'); return; }
+        paymentUnlockState = { unlocked: true, pin: p, utr: 'PIN-UNLOCKED' };
+        try { localStorage.setItem(PAYMENT_CONFIG.storageKey, JSON.stringify(paymentUnlockState)); } catch (e) {}
+        syncPaymentUI();
+      });
+      onEl('btn-copy-pin', 'click', () => copyTextSafe(paymentUnlockState.pin, 'Copied PIN!'));
+      onEl('btn-copy-share-url', 'click', () => copyTextSafe(buildShareUrl(), 'Copied share link!'));
+      onEl('btn-share-whatsapp', 'click', () => {
+        const txt = `✨ Walk inside my 3D Open-Air Photo Gallery (${OPEN_PLACES[currentVenueKey].name} • ${DECOR_THEMES[currentThemeKey].name})!\n${buildShareUrl()}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener,noreferrer');
+      });
+      onEl('btn-download-portable-html', 'click', () => {
+        const clone = document.documentElement.cloneNode(true);
+        const cb = clone.querySelector('#canvas-container'); if (cb) cb.innerHTML = '';
+        const blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html;charset=utf-8' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+        a.download = `3D_OpenAir_Gallery_${currentVenueKey}_${currentThemeKey}.html`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        showToast('Self-contained HTML downloaded!');
+      });
+    }
+
+    function setupControls() {
+      const dom = renderer.domElement;
+      window.addEventListener('keydown', e => {
+        if (isModalOpen()) return;
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') moveState.forward = true;
+        if (e.code === 'KeyS' || e.code === 'ArrowDown') moveState.backward = true;
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') moveState.left = true;
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') moveState.right = true;
+      });
+      window.addEventListener('keyup', e => {
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') moveState.forward = false;
+        if (e.code === 'KeyS' || e.code === 'ArrowDown') moveState.backward = false;
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') moveState.left = false;
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') moveState.right = false;
+      });
+      dom.addEventListener('pointerdown', e => {
+        if (isModalOpen() || lookPointerId !== null) return;
+        lookPointerId = e.pointerId; pointerDownPos = { x: e.clientX, y: e.clientY }; lastPointerPos = { x: e.clientX, y: e.clientY };
+      });
+      window.addEventListener('pointermove', e => {
+        if (e.pointerId !== lookPointerId || isModalOpen()) return;
+        targetYaw -= (e.clientX - lastPointerPos.x) * 0.0032;
+        targetPitch = Math.max(-0.85, Math.min(0.85, targetPitch - (e.clientY - lastPointerPos.y) * 0.0032));
+        lastPointerPos = { x: e.clientX, y: e.clientY };
+      });
+      const endLook = e => {
+        if (e.pointerId !== lookPointerId) return;
+        lookPointerId = null;
+        if (e.type === 'pointerup' && Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) < 7 && !isModalOpen()) {
+          pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+          pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+          raycaster.setFromCamera(pointerNDC, camera);
+          const hits = raycaster.intersectObjects(clickableMeshes, false);
+          if (hits.length > 0) {
+            const d = hits[0].object.userData;
+            if (d.type === 'artwork') openLightbox(d.artworkIndex);
+            else if (d.type === 'messageBoard') openMessageModal();
+          }
+        }
+      };
+      window.addEventListener('pointerup', endLook);
+      window.addEventListener('pointercancel', endLook);
+
+      const base = $id('joystick-base'), knob = $id('joystick-knob');
+      if (base && knob) {
+        let joyId = null;
+        const resetJ = () => { joyId = null; analogInput.x = 0; analogInput.y = 0; base.classList.remove('active'); knob.style.transform = 'translate3d(0,0,0)'; };
+        const updateJ = e => {
+          const r = base.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, maxR = (r.width - knob.offsetWidth) / 2;
+          let dx = e.clientX - cx, dy = e.clientY - cy, dist = Math.hypot(dx, dy);
+          if (dist > maxR && dist > 0) { dx *= maxR / dist; dy *= maxR / dist; }
+          knob.style.transform = `translate3d(${dx.toFixed(1)}px,${dy.toFixed(1)}px,0)`;
+          analogInput.x = dx / maxR; analogInput.y = -dy / maxR;
+        };
+        base.addEventListener('pointerdown', e => { if (isModalOpen()) return; e.preventDefault(); e.stopPropagation(); joyId = e.pointerId; base.setPointerCapture(e.pointerId); base.classList.add('active'); isAutoWalking = false; updateJ(e); });
+        base.addEventListener('pointermove', e => { if (e.pointerId === joyId) { e.preventDefault(); updateJ(e); } });
+        base.addEventListener('pointerup', e => { if (e.pointerId === joyId) resetJ(); });
+        base.addEventListener('pointercancel', e => { if (e.pointerId === joyId) resetJ(); });
+      }
+    }
+
+    function onResize() {
+      if (!camera || !renderer) return;
+      const isReel = document.body.classList.contains('reel-mode');
+      const w = isReel ? Math.min(window.innerWidth, window.innerHeight * 0.5625) : window.innerWidth;
+      camera.aspect = w / window.innerHeight; camera.updateProjectionMatrix();
+      renderer.setSize(w, window.innerHeight);
+    }
+
+    async function boot() {
+      try {
+        await ensureThreeJsLoaded();
+        clock = new THREE.Clock(); velocity = new THREE.Vector3();
+        raycaster = new THREE.Raycaster(); pointerNDC = new THREE.Vector2();
+
+        try { const raw = localStorage.getItem(PAYMENT_CONFIG.storageKey); if (raw) { const p = JSON.parse(raw); if (p && p.unlocked) paymentUnlockState = p; } } catch (e) {}
+
+        scene = new THREE.Scene(); scene.background = new THREE.Color(0xbae6fd); scene.fog = new THREE.FogExp2(0xbae6fd, 0.0085);
+        camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 260);
+        camera.position.set(0, 1.9, 10.6);
+
+        try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+        catch (e1) { renderer = new THREE.WebGLRenderer({ antialias: false }); }
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        const container = $id('canvas-container');
+        if (container) container.appendChild(renderer.domElement);
+
+        skyDome = new THREE.Mesh(new THREE.SphereGeometry(140, 28, 18), new THREE.MeshBasicMaterial({ map: createSkyTexture('#0284c7', '#38bdf8', '#fed7aa'), side: THREE.BackSide, depthWrite: false }));
+        scene.add(skyDome);
+        ambientLight = new THREE.AmbientLight(0xffffff, 0.65); scene.add(ambientLight);
+        sunLight = new THREE.DirectionalLight(0xfffbeb, 1.05); sunLight.position.set(22, 34, -26); scene.add(sunLight);
+        moonGroup = new THREE.Group(); moonGroup.position.set(-32, 34, -92); moonGroup.visible = false;
+        moonGroup.add(new THREE.Mesh(new THREE.SphereGeometry(5.5, 20, 20), new THREE.MeshBasicMaterial({ color: 0xf8fafc }))); scene.add(moonGroup);
+
+        const spPos = new Float32Array(260 * 3);
+        for (let i = 0; i < 260; i++) {
+          const th = Math.random() * Math.PI * 2, ph = Math.random() * Math.PI * 0.44;
+          spPos[i * 3] = Math.sin(ph) * Math.cos(th) * 122; spPos[i * 3 + 1] = Math.cos(ph) * 122; spPos[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * 122;
+        }
+        const stGeo = new THREE.BufferGeometry(); stGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
+        starField = new THREE.Points(stGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.72, transparent: true, opacity: 0 })); scene.add(starField);
+
+        groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshStandardMaterial({ map: createGroundTexture('sand'), roughness: 0.88 }));
+        groundMesh.rotation.x = -Math.PI / 2; groundMesh.position.y = -0.02; scene.add(groundMesh);
+        plazaMesh = new THREE.Mesh(new THREE.CylinderGeometry(PLAZA_R, PLAZA_R + 0.35, 0.24, 48), new THREE.MeshStandardMaterial({ map: createDeckTexture('wood'), roughness: 0.45 }));
+        scene.add(plazaMesh);
+
+        ['fairyLights', 'balloons', 'plants', 'seating'].forEach(k => { decorGroups[k] = new THREE.Group(); scene.add(decorGroups[k]); });
+        const bulbM = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        for (let i = 0; i < 36; i++) {
+          const a = (i / 36) * Math.PI * 2;
+          const b = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), bulbM);
+          b.position.set(Math.sin(a) * (PLAZA_R - 0.5), 4.0, Math.cos(a) * (PLAZA_R - 0.5)); decorGroups.fairyLights.add(b);
+        }
+        [0xf43f5e, 0xfacc15, 0x38bdf8, 0x34d399].forEach((c, i) => {
+          const bl = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), new THREE.MeshStandardMaterial({ color: c }));
+          bl.position.set((i % 2 === 0 ? -5.5 : 5.5), 3.4 + (i % 2) * 0.5, i < 2 ? 2 : 7); decorGroups.balloons.add(bl);
+        });
+        decorGroups.balloons.visible = false;
+        [[-5.2, -1.5], [5.2, -1.5], [-6.5, 9], [6.5, 9]].forEach(([px, pz]) => {
+          const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.24, 0.55, 10), new THREE.MeshStandardMaterial({ color: 0x7c2d12 })); pot.position.set(px, 0.4, pz);
+          const lf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55), new THREE.MeshStandardMaterial({ color: 0x15803d })); lf.position.set(px, 1.05, pz);
+          decorGroups.plants.add(pot, lf);
+        });
+        [[-6.8, 3.2, Math.PI / 3], [6.8, 3.2, -Math.PI / 3]].forEach(([bx, bz, ry]) => {
+          const bench = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.45, 0.8), new THREE.MeshStandardMaterial({ color: 0x4a3222 }));
+          bench.position.set(bx, 0.35, bz); bench.rotation.y = ry; decorGroups.seating.add(bench);
+        });
+
+        const pavG = new THREE.Group(); pavG.position.set(0, 2.38, -2.2);
+        const postM = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.75, roughness: 0.3 });
+        [-2.42, 2.42].forEach(px => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 4.2, 12), postM); p.position.set(px, -0.3, -0.05); pavG.add(p); });
+        boardFrameDecorGroup = new THREE.Group(); pavG.add(boardFrameDecorGroup);
+        boardCanvasMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.36, 2.46), new THREE.MeshStandardMaterial({ emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.28 }));
+        boardCanvasMesh.position.z = 0.09; boardCanvasMesh.userData = { type: 'messageBoard' }; pavG.add(boardCanvasMesh); clickableMeshes.push(boardCanvasMesh);
+        scene.add(pavG);
+
+        const woodM = new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 0.6 });
+        for (let i = 0; i < 14; i++) {
+          const a = ((i + 0.5) / 14) * Math.PI * 2, x = Math.sin(a) * 14.2, z = Math.cos(a) * 14.2;
+          const eg = new THREE.Group(); eg.position.set(x, 2.3, z); eg.rotation.y = Math.atan2(-x, -z);
+          [-0.8, 0.8].forEach(lx => { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 3.2, 8), woodM); l.position.set(lx, -0.65, -0.08); eg.add(l); });
+          const fMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, metalness: 0.45, roughness: 0.35 });
+          const fr = new THREE.Mesh(new THREE.BoxGeometry(2.45, 1.82, 0.08), fMat); eg.add(fr); sceneFrames.push(fr);
+          const art = makePlaceholderArt(i);
+          const pTex = new THREE.CanvasTexture(art.canvas); pTex.encoding = THREE.sRGBEncoding;
+          const aMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.05, 1.42), new THREE.MeshStandardMaterial({ map: pTex, emissive: new THREE.Color(0xffffff), emissiveMap: pTex, emissiveIntensity: 0.14 }));
+          aMesh.position.z = 0.05; aMesh.userData = { type: 'artwork', artworkIndex: i }; eg.add(aMesh); clickableMeshes.push(aMesh);
+          const plMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.97, 0.65), new THREE.MeshStandardMaterial({ emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.24 }));
+          plMesh.position.set(0, -1.35, 0.05); plMesh.userData = { type: 'artwork', artworkIndex: i }; eg.add(plMesh); clickableMeshes.push(plMesh);
+          artworks.push({ index: i, title: art.title, desc: art.desc, titleColor: '#fde68a', descColor: '#f4f4f5', plaqueBg: 'obsidian_gold', sourceImg: art.canvas, dataUrl: art.dataUrl, zoom: 1, panX: 0, panY: 0, fitMode: 'fit', mesh: aMesh, plaqueMesh: plMesh });
+          refreshFramePlaque(i);
+          scene.add(eg);
+        }
+
+        venueDecorGroup = new THREE.Group(); scene.add(venueDecorGroup);
+        themeDecorGroup = new THREE.Group(); scene.add(themeDecorGroup);
+        fireworkGroup = new THREE.Group(); scene.add(fireworkGroup);
+        welcomeMatGroup = new THREE.Group(); scene.add(welcomeMatGroup);
+        fogGroup = new THREE.Group(); scene.add(fogGroup);
+        heartFxGroup = new THREE.Group(); scene.add(heartFxGroup);
+
+        buildOpenPlaceScenery(currentVenueKey);
+        buildThemeDecor(currentThemeKey);
+        refreshMessageBoard();
+        updateParticles(currentFxMode);
+        rebuildWelcomeMat();
+        rebuildGroundFog();
+        rebuildHeartFx();
+        applySky(currentSkyMode, true);
+        setupControls();
+        setupUIEvents();
+        renderStudioUI();
+        syncPaymentUI();
+        renderLiveQr();
+        window.addEventListener('resize', onResize);
+
+        renderer.render(scene, camera);
+
+        const animate = () => {
+          requestAnimationFrame(animate);
+          const dt = Math.min(clock.getDelta(), 0.1), elapsed = clock.elapsedTime;
+          if (currentSkyMode === 'auto') { autoSkyTimer += dt; if (autoSkyTimer > 12) { autoSkyTimer = 0; autoSkyIndex++; applySky('auto', true); } }
+
+          if (isAutoWalking && !isModalOpen()) {
+            autoWalkT += dt * 0.16;
+            const x = Math.sin(autoWalkT) * 10.2, z = Math.cos(autoWalkT) * 10.2;
+            camera.position.lerp(new THREE.Vector3(x, 1.9, z), dt * 3);
+            targetYaw = Math.atan2(-Math.cos(autoWalkT), Math.sin(autoWalkT));
+          }
+          currentYaw += (targetYaw - currentYaw) * Math.min(1, dt * 11);
+          currentPitch += (targetPitch - currentPitch) * Math.min(1, dt * 11);
+          camera.rotation.order = 'YXZ'; camera.rotation.y = currentYaw; camera.rotation.x = currentPitch;
+
+          if (!isAutoWalking && !isModalOpen()) {
+            const fwd = new THREE.Vector3(-Math.sin(currentYaw), 0, -Math.cos(currentYaw));
+            const rgt = new THREE.Vector3(Math.cos(currentYaw), 0, -Math.sin(currentYaw));
+            const mx = analogInput.x + (moveState.right ? 1 : 0) - (moveState.left ? 1 : 0);
+            const my = analogInput.y + (moveState.forward ? 1 : 0) - (moveState.backward ? 1 : 0);
+            const dir = new THREE.Vector3().addScaledVector(rgt, mx).addScaledVector(fwd, my);
+            velocity.x += (dir.x * 6 - velocity.x) * Math.min(1, dt * 10);
+            velocity.z += (dir.z * 6 - velocity.z) * Math.min(1, dt * 10);
+            let nx = camera.position.x + velocity.x * dt, nz = camera.position.z + velocity.z * dt;
+            const d = Math.hypot(nx, nz); if (d > PLAZA_R - 1.2) { nx *= (PLAZA_R - 1.2) / d; nz *= (PLAZA_R - 1.2) / d; }
+            camera.position.set(nx, 1.9, nz);
+          }
+
+          if (activeVenueAnim.oceanMesh) activeVenueAnim.oceanMesh.position.y = 0.02 + Math.sin(elapsed * 1.4) * 0.06;
+          if (activeVenueAnim.windmillBlades) activeVenueAnim.windmillBlades.rotation.z += dt * 0.9;
+          activeVenueAnim.swayingTrees.forEach(t => { t.rotation.z = Math.sin(elapsed * 0.9 + t.userData.phase) * 0.022; });
+
+          activeThemeAnim.homaFlames.forEach(f => { f.scale.y = 0.85 + Math.sin(elapsed * 15 + f.userData.phase) * 0.22; });
+          if (activeThemeAnim.homaLight) activeThemeAnim.homaLight.intensity = 1.6 + Math.sin(elapsed * 14) * 0.35;
+          if (activeThemeAnim.discoBall) activeThemeAnim.discoBall.rotation.y += dt * 0.9;
+          activeThemeAnim.ledTiles.forEach(t => t.material.color.setHSL(((elapsed * 0.2 + t.userData.phase * 0.1) % 1 + 1) % 1, 0.85, 0.55));
+          activeThemeAnim.wooferCones.forEach(c => { c.position.z = c.userData.baseZ + Math.pow(Math.max(0, Math.sin(elapsed * 7.5)), 4) * 0.07; });
+          activeThemeAnim.lasers.forEach(l => { l.rotation.z = l.userData.baseRotZ + Math.sin(elapsed * 1.5 + l.userData.phase) * 0.35; });
+          activeThemeAnim.pulsingHearts.forEach(h => { h.scale.setScalar(1 + Math.pow(Math.max(0, Math.sin(elapsed * 3.2 + h.userData.phase)), 3) * 0.18); });
+          if (activeThemeAnim.rotatingPedestal) activeThemeAnim.rotatingPedestal.rotation.y += dt * 1.1;
+          activeThemeAnim.pinwheels.forEach(p => { p.rotation.z += dt * 3.4; });
+          activeThemeAnim.teddyBears.forEach(b => { b.rotation.z = Math.sin(elapsed * 1.5 + b.userData.phase) * 0.04; });
+          activeThemeAnim.candleFlames.forEach(f => { f.scale.y = 0.85 + Math.sin(elapsed * 14 + f.userData.phase) * 0.2; });
+          activeThemeAnim.swayingBells.forEach(b => { b.rotation.z = Math.sin(elapsed * 1.8 + b.userData.phase) * 0.09; });
+          activeThemeAnim.chakriSpinners.forEach(c => { c.rotation.y += dt * 16; });
+          if (activeThemeAnim.proposalCouple) {
+            const pc = activeThemeAnim.proposalCouple;
+            const pose = proposalCoupleState.activePose || 'stand';
+            if (pose === 'propose') {
+              pc.nTorso.position.y = 0.88 + Math.sin(elapsed * 2.1) * 0.012;
+              pc.eTorso.position.y = 1.05 + Math.sin(elapsed * 2.4 + 0.8) * 0.015;
+              pc.nHead.rotation.z = Math.sin(elapsed * 1.1) * 0.04;
+              pc.eHead.rotation.z = Math.sin(elapsed * 1.3 + 1.0) * 0.04;
+              pc.ringBox.position.y = -0.02 + Math.sin(elapsed * 3.0) * 0.012;
+              pc.rGlow.intensity = 1.0 + Math.sin(elapsed * 5.0) * 0.4;
+            } else if (pose === 'mangalsutra') {
+              // Gentle tying motion for Noah's hands & subtle shimmer on the golden mangalsutra
+              pc.nTorso.position.y = 1.08 + Math.sin(elapsed * 1.8) * 0.01;
+              pc.nArmL.rotation.x = -1.38 + Math.sin(elapsed * 2.6) * 0.05;
+              pc.nArmR.rotation.x = -1.38 + Math.sin(elapsed * 2.6 + 0.4) * 0.05;
+              pc.nArmL.rotation.y = -0.22 + Math.sin(elapsed * 2.6) * 0.06;
+              pc.nArmR.rotation.y = 0.22 - Math.sin(elapsed * 2.6) * 0.06;
+              if (pc.mangalsutra) {
+                pc.mangalsutra.position.y = 0.22 + Math.sin(elapsed * 2.6) * 0.014;
+                pc.mangalsutra.rotation.z = Math.sin(elapsed * 2.2) * 0.05;
+              }
+              if (pc.msGlow) pc.msGlow.intensity = 0.8 + Math.sin(elapsed * 5.2) * 0.38;
+              pc.eTorso.position.y = 0.62 + Math.sin(elapsed * 2.0 + 0.6) * 0.01;
+              pc.eHead.rotation.x = 0.24 + Math.sin(elapsed * 1.4) * 0.03;
+            } else if (pose === 'dance') {
+              pc.noah.position.y = pc.baseNoahY + Math.abs(Math.sin(elapsed * 5.2)) * 0.14;
+              pc.ella.position.y = pc.baseEllaY + Math.abs(Math.sin(elapsed * 5.2 + 0.5)) * 0.14;
+              pc.nTorso.rotation.z = Math.sin(elapsed * 5.2) * 0.12;
+              pc.eTorso.rotation.z = -Math.sin(elapsed * 5.2) * 0.12;
+              pc.nArmL.rotation.x = -0.85 + Math.sin(elapsed * 5.2) * 0.55;
+              pc.nArmR.rotation.x = -0.85 - Math.sin(elapsed * 5.2) * 0.55;
+              pc.eArmL.rotation.x = -0.95 - Math.sin(elapsed * 5.2) * 0.5;
+              pc.eArmR.rotation.x = -0.95 + Math.sin(elapsed * 5.2) * 0.5;
+            } else if (pose === 'celebrate') {
+              pc.noah.position.y = pc.baseNoahY + Math.abs(Math.sin(elapsed * 4.2)) * 0.1;
+              pc.ella.position.y = pc.baseEllaY + Math.abs(Math.sin(elapsed * 4.2 + 0.4)) * 0.1;
+              pc.nArmL.rotation.z = 2.45 + Math.sin(elapsed * 7.0) * 0.25;
+              pc.nArmR.rotation.z = -2.45 - Math.sin(elapsed * 7.0) * 0.25;
+              pc.eArmL.rotation.z = 2.35 + Math.sin(elapsed * 7.0 + 0.5) * 0.25;
+              pc.eArmR.rotation.z = -2.35 - Math.sin(elapsed * 7.0 + 0.5) * 0.25;
+            } else {
+              pc.noah.position.y = pc.baseNoahY;
+              pc.ella.position.y = pc.baseEllaY;
+              pc.nTorso.position.y = 1.05 + Math.sin(elapsed * 2.1) * 0.014;
+              pc.eTorso.position.y = 1.05 + Math.sin(elapsed * 2.4 + 0.8) * 0.014;
+              pc.nHead.rotation.z = Math.sin(elapsed * 1.1) * 0.04;
+              pc.eHead.rotation.z = Math.sin(elapsed * 1.3 + 1.0) * 0.04;
+            }
+          }
+
+          fogClouds.forEach(sp => { sp.position.x = sp.userData.baseX + Math.sin(elapsed * 0.45 + sp.userData.phase) * 1.4; });
+          floatingHearts.forEach(h => {
+            h.position.y += h.userData.speed * dt;
+            h.position.x = h.userData.baseX + Math.sin(elapsed * 1.4 + h.userData.phase) * 0.35;
+            h.rotation.y += dt * 1.2;
+            if (h.position.y > 6.8) h.position.y = 0.4;
+          });
+
+          if (particleSystem) {
+            const pos = particleSystem.geometry.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+              let y = pos.getY(i) + particleVelocities[i].vy * dt;
+              if (y > 6.8) y = 0.4; if (y < 0.35) y = 6.6;
+              pos.setY(i, y);
+            }
+            pos.needsUpdate = true;
+          }
+
+          if (currentThemeKey === 'newyear' || customFxState.crackersEnabled || currentFxMode === 'fireworks') {
+            fireworkTimer += dt;
+            if (fireworkTimer > 1.8) { fireworkTimer = 0; launchSalvo(2); }
+          }
+          for (let i = activeFireworks.length - 1; i >= 0; i--) {
+            const fw = activeFireworks[i]; fw.age += dt;
+            const pos = fw.pts.geometry.attributes.position;
+            for (let p = 0; p < pos.count; p++) {
+              const v = fw.vels[p]; v.vy -= 3.6 * dt;
+              pos.setXYZ(p, pos.getX(p) + v.vx * dt, pos.getY(p) + v.vy * dt, pos.getZ(p) + v.vz * dt);
+            }
+            pos.needsUpdate = true; fw.pts.material.opacity = Math.max(0, 1 - fw.age / fw.maxAge);
+            if (fw.age >= fw.maxAge) { fireworkGroup.remove(fw.pts); fw.pts.geometry.dispose(); fw.pts.material.dispose(); activeFireworks.splice(i, 1); }
+          }
+
+          renderer.render(scene, camera);
+        };
+        animate();
+      } catch (err) {
+        const msg = $id('webgl-error-msg'); if (msg) msg.textContent = err.message || 'WebGL failed to initialize.';
+        const scr = $id('webgl-error-screen'); if (scr) scr.classList.add('open');
+      }
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+  </script>
+
+  <!-- Web Audio Ambient Synth & Custom Audio Player -->
+  <script>
+    (function () {
+      const $ = id => document.getElementById(id);
+      const audio = new Audio();
+      const tracks = [{ kind: 'synth', name: 'Built-in Ambient Melody' }];
+      let cur = 0, playing = false, vol = 0.7, actx = null, master = null, timer = null, step = 0, nextT = 0;
+      const CH = [[220, 261.63, 329.63], [174.61, 220, 261.63], [261.63, 329.63, 392], [196, 246.94, 293.66]];
+      function startSynth() {
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+        if (!actx) actx = new AC(); if (actx.state === 'suspended') actx.resume();
+        master = actx.createGain(); master.gain.value = vol; master.connect(actx.destination);
+        nextT = actx.currentTime + 0.05; clearInterval(timer);
+        timer = setInterval(() => {
+          while (nextT < actx.currentTime + 0.5) {
+            const ch = CH[Math.floor(step / 4) % 4], s = step % 4;
+            const o = actx.createOscillator(), g = actx.createGain();
+            o.type = 'triangle'; o.frequency.value = ch[s % 3] * 2;
+            g.gain.setValueAtTime(0.0001, nextT); g.gain.linearRampToValueAtTime(0.11, nextT + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, nextT + 0.9);
+            o.connect(g); g.connect(master); o.start(nextT); o.stop(nextT + 0.95);
+            nextT += 0.45; step++;
+          }
+        }, 150);
+        return true;
+      }
+      function stopAll() { audio.pause(); clearInterval(timer); if (master) { try { master.disconnect(); } catch (e) {} master = null; } }
+      function setPlayState(p) { playing = p; if ($('music-play')) $('music-play').textContent = p ? '⏸' : '▶'; if ($('music-eq')) $('music-eq').classList.toggle('on', p); }
+      function renderList() {
+        const ml = $('music-list'); if (!ml) return; ml.innerHTML = '';
+        tracks.forEach((t, i) => {
+          const d = document.createElement('div'); d.className = 'm-row' + (i === cur ? ' cur' : '');
+          d.textContent = (t.kind === 'synth' ? '✨ ' : '♪ ') + t.name;
+          d.onclick = () => { cur = i; $('music-title').textContent = t.name; stopAll(); if (t.kind === 'url') audio.src = t.url; play(); renderList(); };
+          ml.appendChild(d);
+        });
+      }
+      function play() {
+        const t = tracks[cur];
+        if (t.kind === 'synth') { if (startSynth()) setPlayState(true); }
+        else audio.play().then(() => setPlayState(true)).catch(() => setPlayState(false));
+      }
+      if ($('btn-music')) $('btn-music').onclick = () => $('music-panel').classList.toggle('hidden');
+      if ($('music-close')) $('music-close').onclick = () => $('music-panel').classList.add('hidden');
+      if ($('music-play')) $('music-play').onclick = () => { if (playing) { stopAll(); setPlayState(false); } else play(); };
+      if ($('music-next')) $('music-next').onclick = () => { cur = (cur + 1) % tracks.length; $('music-title').textContent = tracks[cur].name; stopAll(); if (tracks[cur].kind === 'url') audio.src = tracks[cur].url; play(); renderList(); };
+      if ($('music-prev')) $('music-prev').onclick = () => { cur = (cur - 1 + tracks.length) % tracks.length; $('music-title').textContent = tracks[cur].name; stopAll(); if (tracks[cur].kind === 'url') audio.src = tracks[cur].url; play(); renderList(); };
+      if ($('music-vol')) $('music-vol').oninput = e => { vol = e.target.value / 100; audio.volume = vol; if (master) master.gain.value = vol; };
+      if ($('music-file-input')) $('music-file-input').onchange = e => {
+        Array.from(e.target.files || []).forEach(f => tracks.push({ kind: 'url', name: f.name.replace(/\.[^/.]+$/, ''), url: URL.createObjectURL(f) }));
+        if (tracks.length > 1) { cur = tracks.length - 1; $('music-title').textContent = tracks[cur].name; audio.src = tracks[cur].url; stopAll(); play(); renderList(); }
+      };
+      renderList();
+    })();
+  </script>
+</body>
+</html>
